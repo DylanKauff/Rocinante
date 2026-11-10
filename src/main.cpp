@@ -1,29 +1,30 @@
-#include <Arduino.h>
-#include "pins.h"
-#include "button.h"
-#include "tophat.h"
+// Clank-Spank — Lab 4.2 mobile base
+// TODO:
+//  - setup(): Serial.begin(115200), then call each module's setup.
+//  - loop(): web commands -> wheel targets -> PID every ~20 ms -> beacon update.
+//  - No delay() in loop(); time things with millis().
 
-static const unsigned long TOPHAT_PERIOD_MS = 500;   // 2 Hz
-static unsigned long lastTophat = 0;
+#include <Arduino.h>
+#include "motor.h"
+#include "encoder.h"
+#include "pid.h"
+#include "web.h"
+#include "beacon.h"
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_LED, OUTPUT);
-  buttonSetup();
-  tophatSetup();
+  motorSetup();
+  encoderSetup();
+  webSetup();
+  beaconSetup();
 }
 
 void loop() {
-  buttonUpdate();
+  webUpdate();      // handle page requests
+  beaconUpdate();   // classify IR frequency
 
-  // Non-blocking timer: talk to the top hat every 500 ms
-  if (millis() - lastTophat >= TOPHAT_PERIOD_MS) {
-    lastTophat = millis();
-    uint8_t presses = buttonTakeCount();
-    tophatSend(presses);
-    uint8_t health = tophatReceive();
-    Serial.printf("sent %u | health %u%s\n", presses, health, health == 0 ? " (DEAD)" : "");
-  }
-
-  digitalWrite(PIN_LED, tophatHealth() == 0 ? HIGH : LOW);
+  // TODO: every ~20 ms:
+  //   speed = encoderSpeed(wheel)
+  //   power = pidUpdate(wheel, webTargetSpeed(wheel), speed, dt)
+  //   motorSet(wheel, power)
 }

@@ -1,29 +1,24 @@
 # Clank-Spank
 Repository built to win the MEAM 5100 competition.
 
-ESP32-C3 (ESP32-C3-DevKitM-1) project using PlatformIO + Arduino framework.
+ESP32-C3 + PlatformIO (Arduino framework). Current goal: Lab 4.2 mobile base.
 
 ## Build / upload
-In VS Code, use the PlatformIO toolbar at the bottom: ✓ build, → upload, 🔌 serial monitor.
-Or in the terminal:
+VS Code PlatformIO toolbar (bottom): ✓ build, → upload, 🔌 serial monitor. Or:
 
     pio run                # compile
     pio run -t upload      # compile + flash
-    pio device monitor     # serial output (Ctrl+C to quit)
+    pio device monitor     # serial output
 
-## Layout
-- `platformio.ini` — board, port, serial speed
-- `include/pins.h` — every pin number
-- `src/main.cpp`   — setup() / loop(), just calls the modules
-- `src/button.*`   — button press counting (debounced)
-- `src/tophat.*`   — I2C top hat: send count, read health
-- `lib/`           — your own reusable libraries (each in its own folder)
-
-## Wiring
-| Signal | GPIO |
+## Layout (`src/`)
+| File | Job |
 |---|---|
-| SDA (top hat) | 5 |
-| SCL (top hat) | 4 |
-| Button (to GND) | 6 |
-| LED | 7 |
-Top hat GND must connect to ESP32 GND.
+| `main.cpp` | setup()/loop(), ties modules together |
+| `motor.*` | H-bridge PWM + direction for both wheels |
+| `encoder.*` | photointerrupter counts → wheel speed |
+| `pid.*` | per-wheel speed control |
+| `web.*` | WiFi + control webpage |
+| `beacon.*` | 25 Hz vs 662 Hz IR beacon detection |
+| `recitation11.ino` | old top hat code, kept for reference (not compiled) |
+
+Pins and tuning values live at the top of the file that uses them.
