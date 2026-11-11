@@ -1,9 +1,3 @@
-// Speed control for each wheel (needed for 4.2.2: hold speed + drive straight).
-// TODO:
-//  - Start with P only: power = KP * (target - measured). Add KI if it can't hold speed under load.
-//  - Clamp output to -1..1; reset integral[w] when target changes sign or is 0.
-//  - Tune with the wheel off the ground, then on the floor.
-
 #include <Arduino.h>
 #include "pid.h"
 
@@ -15,6 +9,28 @@ static float integral[2]  = {0, 0};
 static float prevError[2] = {0, 0};
 
 float pidUpdate(Wheel w, float target, float measured, float dt) {
-  // TODO
-  return 0;
+// stopped? clear the memory and output nothing
+  if (target == 0) {
+    integral[w] = 0;
+    prevError[w] = 0;
+    return 0;
+  }
+  if (dt <= 0) return 0; // never divide by zero
+
+  float error = target - measured;
+
+  // P: react to the error right now
+  float p = KP * error;
+
+  // I: add a little of the error every loop, capped at ±1 (anti-windup)
+  integral[w] += KI * error * dt;
+  integral[w] = constrain(integral[w], -1, 1);
+
+  // D: react to how fast the error is changing
+  float d = KD * (error - prevError[w]) / dt;
+  prevError[w] = error;
+
+  float power = p + integral[w] + d;
+  
+  return constrain(power, -1, 1);
 }

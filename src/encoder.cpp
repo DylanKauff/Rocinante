@@ -1,25 +1,46 @@
-// Reads wheel speed from the photointerrupter encoders (no quadrature).
-// TODO:
-//  - attachInterrupt() on each pin; the ISR just adds motorDirection(w) to count[w].
-//  - encoderSpeed(): (count change) / (time change) since the last call.
-//  - Print counts to Serial to check direction + counting before using PID.
-
 #include <Arduino.h>
 #include "encoder.h"
+#include "motor.h"
 
 static const int PIN_ENC[2] = {-1, -1};   // {LEFT, RIGHT}
-
 static volatile long count[2] = {0, 0};   // volatile: changed inside ISR
 
-void encoderSetup() {
-  // TODO
+// --- ISRs: one per wheel, tiny, runs on every pulse ---
+static void IRAM_ATTR leftISR() {
+  count[LEFT] += motorDirection(LEFT);
 }
+
+static void IRAM_ATTR rightISR() {
+  count[RIGHT] += motorDirection(RIGHT);
+}
+
+void encoderSetup() {
+  pinMode(PIN_ENC[LEFT], INPUT);
+  pinMode(PIN_ENC[RIGHT], INPUT);
+  attachInterrupt(digitalPinToInterrupt(PIN_ENC[0]), leftISR, RISING);
+  attachInterrupt(digitalPinToInterrupt(PIN_ENC[1]), rightISR, RISING);
+}
+
 
 long encoderCount(Wheel w) {
   return count[w];
 }
 
+// memory between calls (one per wheel)
+static long lastCount[2] = {0, 0};
+static unsigned long lastTime[2] = {0, 0};
+
 float encoderSpeed(Wheel w) {
-  // TODO
-  return 0;
+  long nowCount = count[w];                 // the current total count for this wheel
+  unsigned long nowTime = micros();
+
+  long dCount = nowCount -  lastCount[w];                   // how much the count changed
+  float dt = (nowTime - lastTime[w]) / 1e6;   // time passed, in SECONDS
+
+  // remember for next time
+  lastCount[w] = nowCount;
+  lastTime[w] = nowTime;
+
+  if (dt <= 0) return 0;               // safety: never divide by zero
+  return dCount / dt;                          // counts per second
 }
