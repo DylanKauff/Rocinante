@@ -21,13 +21,27 @@ void driveSetup() {
 }
 
 void driveSet(float speed, float turn) {
-  // TODO
+  target[LEFT] = speed - turn;
+  target[RIGHT] =  speed + turn;
 }
 
 void driveStop() {
   driveSet(0, 0);
 }
 
+// Same loop as lab422.cpp, but each wheel chases its own target[w].
 void driveUpdate() {
-  // TODO
+  unsigned long now = millis();
+
+  if (now - lastControl >= CONTROL_MS) {
+    float dt = (now - lastControl) / 1e3;   // ms -> seconds
+    lastControl = now;
+
+    for (int i = 0; i < 2; i++) {
+      Wheel w = (Wheel)i;
+      float speed = encoderSpeed(w);
+      float power = pidUpdate(w, target[w], speed, dt);
+      motorSet(w, power);
+    }
+  }
 }

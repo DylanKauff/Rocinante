@@ -10,9 +10,12 @@
 #include "../web.h"
 
 void setup() {
-  // TODO
+  Serial.begin(115200);
+  driveSetup();
+  webSetup();
 }
 
 void loop() {
-  // TODO
+  webUpdate();
+  driveUpdate();
 }
