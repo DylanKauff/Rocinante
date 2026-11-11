@@ -29,16 +29,19 @@ pio run -t clean        # delete build files if something gets weird
 ```
 
 ## Layout (`src/`)
-| File | Job |
+| Path | Job |
 |---|---|
-| `main.cpp` | setup()/loop(), ties modules together |
-| `drive.*` | only path to the motors: (speed, turn) → wheel targets → PID |
+| `main.cpp` | full robot program (env `robot`) |
+| `lab42/lab422.cpp` | Lab 4.2.2 speed-control demo (env `lab422`) |
+| `motion/drive.*` | only path to the motors: (speed, turn) → wheel targets → PID |
+| `motion/motor.*` | H-bridge PWM + direction for both wheels |
+| `motion/encoder.*` | photointerrupter counts → wheel speed |
+| `motion/pid.*` | per-wheel speed control |
 | `auto.*` | autonomous state machine (final project) |
-| `motor.*` | H-bridge PWM + direction for both wheels |
-| `encoder.*` | photointerrupter counts → wheel speed |
-| `pid.*` | per-wheel speed control |
 | `web.*` | WiFi + control webpage |
 | `beacon.*` | 25 Hz vs 662 Hz IR beacon detection |
 | `recitation11.ino` | old top hat code, kept for reference (not compiled) |
 
+Each env in `platformio.ini` builds the shared modules plus one top-level program.
+Build a specific one with `pio run -e lab422` / `pio run -e robot`.
 Pins and tuning values live at the top of the file that uses them.
