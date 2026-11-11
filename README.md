@@ -18,15 +18,13 @@ ESP32-C3 + PlatformIO (Arduino framework). Current goal: Lab 4.2 mobile base.
 2. In `platformio.ini`, set `upload_port` and `monitor_port` to your port (e.g. `COM5`).
 3. Bottom toolbar: **✓** build → **→** upload → **🔌** serial monitor.
 
-Upload won't connect? Close the serial monitor, or hold **BOOT** on the board while it says *Connecting…*.
-
-## Daily workflow
+## Compiling from the terminal
+Open a PlatformIO terminal (VS Code bottom toolbar → terminal icon, or Ctrl+Shift+P → *PlatformIO: New Terminal*), then:
 ```
-git pull                      # get teammates' changes
-# ...edit, build, test...
-git add -A
-git commit -m "what you did"
-git push
+pio run                 # compile
+pio run -t upload       # compile + flash to the ESP32
+pio device monitor      # serial output (Ctrl+C to quit)
+pio run -t clean        # delete build files if something gets weird
 ```
 
 ## Layout (`src/`)
