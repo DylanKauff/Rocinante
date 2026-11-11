@@ -1,4 +1,4 @@
-// Clank-Spank — Lab 4.2 mobile base
+// Rocinante — Lab 4.2 mobile base
 // TODO:
 //  - setup(): Serial.begin(115200), then call each module's setup.
 //  - loop(): web commands -> wheel targets -> PID every ~20 ms -> beacon update.

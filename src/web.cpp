@@ -10,7 +10,7 @@
 #include "web.h"
 #include "beacon.h"
 
-static const char* SSID = "Clank-Spank";
+static const char* SSID = "Rocinante";
 static const char* PASS = "changeme123";   // 8+ characters
 
 static WebServer server(80);
@@ -18,7 +18,7 @@ static float target[2] = {0, 0};
 
 static const char PAGE[] = R"(
 <!DOCTYPE html><html><body>
-<h2>Clank-Spank</h2>
+<h2>Rocinante</h2>
 <!-- TODO: speed + turn sliders, fetch('/cmd?v=..&w=..'), show beacon -->
 </body></html>
 )";

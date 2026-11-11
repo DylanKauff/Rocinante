@@ -1,4 +1,4 @@
-# Clank-Spank
+# Rocinante
 Repository built to win the MEAM 5100 competition.
 
 ESP32-C3 + PlatformIO (Arduino framework). Current goal: Lab 4.2 mobile base.
@@ -8,9 +8,9 @@ ESP32-C3 + PlatformIO (Arduino framework). Current goal: Lab 4.2 mobile base.
 2. In VS Code: Extensions tab → install **PlatformIO IDE** → restart VS Code.
 3. Clone:
    ```
-   git clone https://github.com/DylanKauff/Clank-Spank.git
+   git clone https://github.com/DylanKauff/Rocinante.git
    ```
-4. VS Code → **File → Open Folder** → select the `Clank-Spank` folder (the one with `platformio.ini`).
+4. VS Code → **File → Open Folder** → select the `Rocinante` folder (the one with `platformio.ini`).
    First open downloads the ESP32 toolchain (~5–10 min, watch the bottom status bar).
 
 ## Build and flash
