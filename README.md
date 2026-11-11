@@ -3,12 +3,31 @@ Repository built to win the MEAM 5100 competition.
 
 ESP32-C3 + PlatformIO (Arduino framework). Current goal: Lab 4.2 mobile base.
 
-## Build / upload
-VS Code PlatformIO toolbar (bottom): ✓ build, → upload, 🔌 serial monitor. Or:
+## Setup (first time)
+1. Install [VS Code](https://code.visualstudio.com/) and [Git](https://git-scm.com/).
+2. In VS Code: Extensions tab → install **PlatformIO IDE** → restart VS Code.
+3. Clone:
+   ```
+   git clone https://github.com/DylanKauff/Clank-Spank.git
+   ```
+4. VS Code → **File → Open Folder** → select the `Clank-Spank` folder (the one with `platformio.ini`).
+   First open downloads the ESP32 toolchain (~5–10 min, watch the bottom status bar).
 
-    pio run                # compile
-    pio run -t upload      # compile + flash
-    pio device monitor     # serial output
+## Build and flash
+1. Plug in the ESP32. Find its port: Windows Device Manager → *Ports (COM & LPT)*.
+2. In `platformio.ini`, set `upload_port` and `monitor_port` to your port (e.g. `COM5`).
+3. Bottom toolbar: **✓** build → **→** upload → **🔌** serial monitor.
+
+Upload won't connect? Close the serial monitor, or hold **BOOT** on the board while it says *Connecting…*.
+
+## Daily workflow
+```
+git pull                      # get teammates' changes
+# ...edit, build, test...
+git add -A
+git commit -m "what you did"
+git push
+```
 
 ## Layout (`src/`)
 | File | Job |
