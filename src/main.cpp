@@ -1,30 +1,25 @@
-// Rocinante — Lab 4.2 mobile base
+// Rocinante — Lab 4.2 mobile base -> SportsBall final project
+// Flow: web.cpp or auto.cpp  ->  drive.cpp  ->  pid + encoder  ->  motor
 // TODO:
-//  - setup(): Serial.begin(115200), then call each module's setup.
-//  - loop(): web commands -> wheel targets -> PID every ~20 ms -> beacon update.
-//  - No delay() in loop(); time things with millis().
+//  - For 4.2.2 testing: temporarily call driveSet(<test speed>, 0) in setup().
+//  - Keep loop() free of delay(); every module times itself with millis().
 
 #include <Arduino.h>
-#include "motor.h"
-#include "encoder.h"
-#include "pid.h"
+#include "drive.h"
 #include "web.h"
+#include "auto.h"
 #include "beacon.h"
 
 void setup() {
   Serial.begin(115200);
-  motorSetup();
-  encoderSetup();
+  driveSetup();
   webSetup();
   beaconSetup();
 }
 
 void loop() {
-  webUpdate();      // handle page requests
-  beaconUpdate();   // classify IR frequency
-
-  // TODO: every ~20 ms:
-  //   speed = encoderSpeed(wheel)
-  //   power = pidUpdate(wheel, webTargetSpeed(wheel), speed, dt)
-  //   motorSet(wheel, power)
+  webUpdate();                      // manual commands -> driveSet()
+  if (autoRunning()) autoUpdate();  // autonomous commands -> driveSet()
+  beaconUpdate();                   // classify IR frequency
+  driveUpdate();                    // PID -> motors
 }

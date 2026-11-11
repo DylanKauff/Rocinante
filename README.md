@@ -32,6 +32,8 @@ pio run -t clean        # delete build files if something gets weird
 | File | Job |
 |---|---|
 | `main.cpp` | setup()/loop(), ties modules together |
+| `drive.*` | only path to the motors: (speed, turn) → wheel targets → PID |
+| `auto.*` | autonomous state machine (final project) |
 | `motor.*` | H-bridge PWM + direction for both wheels |
 | `encoder.*` | photointerrupter counts → wheel speed |
 | `pid.*` | per-wheel speed control |
