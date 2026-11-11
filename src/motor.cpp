@@ -1,9 +1,3 @@
-// Drives the two wheels through the SN754410 H-bridge.
-// TODO:
-//  - Fill in pins below; set up PWM with ledcAttach(pin, freq, resolution).
-//  - motorSet(): sign of power -> direction pins, |power| -> ledcWrite duty.
-//  - Store the last direction in lastDir[] (encoder.cpp needs it).
-
 #include <Arduino.h>
 #include "motor.h"
 
@@ -18,11 +12,32 @@ static const int PWM_BITS = 10;            // duty range 0..1023
 static int lastDir[2] = {1, 1};
 
 void motorSetup() {
-  // TODO
+  for (int i = 0; i < 2; i++){
+    pinMode(PIN_IN1[i], OUTPUT);
+    pinMode(PIN_IN2[i], OUTPUT);
+    ledcAttach(PIN_EN[i], PWM_FREQ, PWM_BITS);
+  }
 }
 
 void motorSet(Wheel w, float power) {
-  // TODO
+  power = constrain(power, -1, 1);
+
+  if (power > 0){
+    digitalWrite(PIN_IN1[w], HIGH);
+    digitalWrite(PIN_IN2[w], LOW);
+    lastDir[w] = 1;
+  } else if (power < 0) {
+    digitalWrite(PIN_IN1[w], LOW);
+    digitalWrite(PIN_IN2[w], HIGH);
+    lastDir[w] = -1;
+  } else {
+    digitalWrite(PIN_IN1[w], LOW);
+    digitalWrite(PIN_IN2[w], LOW);
+  }
+
+  int duty = fabs(power) * 1023;
+
+  ledcWrite(PIN_EN[w], duty);
 }
 
 int motorDirection(Wheel w) {
