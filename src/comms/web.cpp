@@ -1,10 +1,10 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
-#include "web.h"
+#include "comms/web.h"
 #include "drivetrain/diff_drive.h"
-#include "auto.h"
-#include "beacon.h"
+#include "behaviors/autonomous.h"
+#include "sensors/beacon.h"
 
 static const char* SSID = "Rocinante";
 static const char* PASS = "changeme123";   // 8+ characters
@@ -114,12 +114,12 @@ static void handleCmd() {
 }
 
 static void handleAuto() {
-  autoStart();
+  autonomousStart();
   server.send(200, "text/plain", "ok");
 }
 
 static void handleManual() {
-  autoStop();
+  autonomousStop();
   server.send(200, "text/plain", "ok");
 }
 

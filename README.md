@@ -26,10 +26,10 @@ is built at a time.
 
 | Demo | Program name | File |
 |---|---|---|
-| 4.2.2 wheel speed control | `lab422` | `src/lab42/lab422.cpp` |
-| 4.2.3 WiFi driving | `lab423` | `src/lab42/lab423.cpp` |
-| 4.2.4 beacon detection | `lab424` | `src/lab42/lab424.cpp` |
-| 4.2 EC3 face the beacon | `lab42ec3` | `src/lab42/lab42ec3.cpp` |
+| 4.2.2 wheel speed control | `lab422` | `src/lab_demo_prog/lab422.cpp` |
+| 4.2.3 WiFi driving | `lab423` | `src/lab_demo_prog/lab423.cpp` |
+| 4.2.4 beacon detection | `lab424` | `src/lab_demo_prog/lab424.cpp` |
+| 4.2 EC3 face the beacon | `lab42ec3` | `src/lab_demo_prog/lab42ec3.cpp` |
 | Full robot | `robot` | `src/main.cpp` |
 
 **Option A — buttons:** open `platformio.ini`, change this line to the program you want, save,
@@ -44,10 +44,10 @@ default_envs = lab423
 pio run -e lab423 -t upload
 ```
 
-**Adding a new program:** create `src/lab42/<name>.cpp` with `setup()`/`loop()`, then add to `platformio.ini`:
+**Adding a new program:** create `src/lab_demo_prog/<name>.cpp` with `setup()`/`loop()`, then add to `platformio.ini`:
 ```ini
 [env:<name>]
-build_src_filter = ${env.build_src_filter} +<lab42/<name>.cpp>
+build_src_filter = ${env.build_src_filter} +<lab_demo_prog/<name>.cpp>
 ```
 
 ## Compiling from the terminal
@@ -61,18 +61,30 @@ pio run -t clean            # delete build files if something gets weird
 ```
 
 ## Layout (`src/`)
+```
+src/
+├── main.cpp          full robot program
+├── lab_demo_prog/    one program per lab demo (table above) + recitation11.ino (reference, never built)
+├── drivetrain/       makes the wheels move
+├── sensors/          reads the world
+├── comms/            talks to the outside world (phone, later the Top Hat)
+├── behaviors/        "do one task" algorithms + the autonomous match plan
+└── filters/          smoothing / cleaning sensor data (empty for now)
+```
+
 | Path | Job |
 |---|---|
-| `main.cpp` | full robot program |
-| `lab42/` | one program per lab demo (see table above), plus `recitation11.ino` (reference, never built) |
 | `drivetrain/diff_drive.*` | only path to the wheels: (speed, turn) → left/right targets → PID |
 | `drivetrain/hbridge.*` | SN754410 H-bridge: power −1..1 → direction pins + PWM |
 | `drivetrain/encoder.*` | photointerrupter counts → wheel speed |
 | `drivetrain/pid.*` | generic PID controller |
-| `behaviors/face_beacon.*` | find the beacon with the turret, turn the robot to face it |
-| `turret.*` | servo that aims the IR sensor |
-| `beacon.*` | 25 Hz vs 662 Hz IR beacon detection |
-| `web.*` | WiFi + control webpage |
-| `auto.*` | autonomous state machine (final project) |
+| `sensors/beacon.*` | 25 Hz vs 662 Hz IR beacon detection |
+| `sensors/ir_pan_servo.*` | servo that pans the IR sensor left/right |
+| `comms/web.*` | WiFi + control webpage |
+| `behaviors/face_beacon.*` | find the beacon with the pan servo, turn the robot to face it |
+| `behaviors/autonomous.*` | autonomous match state machine (final project) |
 
-Pins and tuning values live at the top of the file that uses them.
+**Conventions**
+- Include any header by its path from `src/`: `#include "sensors/beacon.h"` (set by `build_flags = -I src`).
+- Function names start with their file's name: `hbridgeSet()`, `irPanSetAngle()`, `diffDriveSet()`.
+- Pins and tuning values live at the top of the file that uses them.

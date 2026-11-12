@@ -5,9 +5,9 @@
 //  - Match start = 30 s autonomous with NO WiFi commands (R26); no packets for 3 s = shielded (R28).
 
 #include <Arduino.h>
-#include "auto.h"
+#include "behaviors/autonomous.h"
 #include "drivetrain/diff_drive.h"
-#include "beacon.h"
+#include "sensors/beacon.h"
 
 enum State {
   IDLE,           // not running
@@ -25,20 +25,20 @@ static void enterState(State s) {
   stateStart = millis();
 }
 
-void autoStart() {
+void autonomousStart() {
   enterState(FIND_CUBE);
 }
 
-void autoStop() {
+void autonomousStop() {
   enterState(IDLE);
   diffDriveStop();
 }
 
-bool autoRunning() {
+bool autonomousRunning() {
   return state != IDLE;
 }
 
-void autoUpdate() {
+void autonomousUpdate() {
   switch (state) {
     case IDLE:       break;
     case FIND_CUBE:  /* TODO */ break;

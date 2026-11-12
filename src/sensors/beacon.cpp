@@ -3,7 +3,7 @@
 // turns the time between edges (the period) into a frequency and classifies it.
 
 #include <Arduino.h>
-#include "beacon.h"
+#include "sensors/beacon.h"
 
 static const int PIN_IR = -1;                    // output of your Lab 2 IR circuit
 static const unsigned long TIMEOUT_US = 100000;  // no edge for 100 ms -> no beacon

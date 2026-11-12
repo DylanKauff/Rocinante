@@ -5,10 +5,10 @@
 //  - Final project R4/R33: if stamina is 0 (benched), force the motors to 0 no matter what.
 
 #include <Arduino.h>
-#include "diff_drive.h"
-#include "hbridge.h"
-#include "encoder.h"
-#include "pid.h"
+#include "drivetrain/diff_drive.h"
+#include "drivetrain/hbridge.h"
+#include "drivetrain/encoder.h"
+#include "drivetrain/pid.h"
 
 static const unsigned long CONTROL_MS = 20;   // PID rate (50 Hz)
 

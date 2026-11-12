@@ -3,10 +3,10 @@
 // Built by the "lab42ec3" env.
 
 #include <Arduino.h>
-#include "../beacon.h"
-#include "../turret.h"
-#include "../drivetrain/diff_drive.h"
-#include "../behaviors/face_beacon.h"
+#include "sensors/beacon.h"
+#include "sensors/ir_pan_servo.h"
+#include "drivetrain/diff_drive.h"
+#include "behaviors/face_beacon.h"
 
 static const unsigned long START_DELAY_MS = 3000;
 static bool started = false;
@@ -15,7 +15,7 @@ void setup() {
   Serial.begin(115200);
   diffDriveSetup();
   beaconSetup();
-  turretSetup();
+  irPanSetup();
 }
 
 void loop() {

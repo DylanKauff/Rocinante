@@ -1,21 +1,21 @@
-// Face the beacon using the IR sensor on a servo ("turret"), lighthouse style:
+// Face the beacon using the IR sensor on a servo (IR pan servo), lighthouse style:
 //   SCAN        robot still; the servo sweeps SMOOTHLY back and forth (like a lighthouse).
 //               While sweeping, record the FIRST and LAST angle where the beacon is seen.
 //               When the beacon drops out of view (or we hit the end of travel), the
 //               window is complete.
 //   (aim)       beacon bearing = middle of that window (minus a lag correction)
 //               -> point the servo at it.
-//   TURN_ROBOT  spin the robot by (bearing - turretCenter()) degrees using encoder counts,
+//   TURN_ROBOT  spin the robot by (bearing - irPanCenter()) degrees using encoder counts,
 //               then re-center the servo.
 //   DONE
 // Robot rotation is measured with angle() = right count - left count (grows when turning left).
 
 #include <Arduino.h>
-#include "face_beacon.h"
-#include "../turret.h"
-#include "../beacon.h"
-#include "../drivetrain/diff_drive.h"
-#include "../drivetrain/encoder.h"
+#include "behaviors/face_beacon.h"
+#include "sensors/ir_pan_servo.h"
+#include "sensors/beacon.h"
+#include "drivetrain/diff_drive.h"
+#include "drivetrain/encoder.h"
 
 // ---- tuning (set at lab) ----
 static const float SWEEP_DEG_PER_S = 60;   // lighthouse speed (slower = more accurate)
@@ -47,7 +47,7 @@ static bool seeBeacon() {
 
 void faceBeaconStart() {
   diffDriveStop();
-  sweepPos = turretAngle();   // start from wherever the servo is (no sudden jump)
+  sweepPos = irPanAngle();   // start from wherever the servo is (no sudden jump)
   sweepDir = 1;
   firstSeen = -1;
   lastSeen  = -1;
@@ -66,28 +66,28 @@ bool faceBeaconUpdate() {
 
       // STEP A: move the lighthouse a little (speed x direction x time)
       sweepPos += SWEEP_DEG_PER_S * sweepDir * dt;
-      sweepPos = constrain(sweepPos, 0, turretRange());
-      turretSetAngle((int)sweepPos);
+      sweepPos = constrain(sweepPos, 0, irPanRange());
+      irPanSetAngle((int)sweepPos);
 
       // STEP B: is the beacon in view right now? grow the window
       if (seeBeacon()) {
-        if (firstSeen < 0) firstSeen = int(turretAngle());
-        lastSeen = int(turretAngle());
+        if (firstSeen < 0) firstSeen = int(irPanAngle());
+        lastSeen = int(irPanAngle());
       }
 
       // STEP C: is the window complete?
       //   we HAVE seen it (firstSeen >= 0) AND (it's out of view now OR we hit the end)
-      bool atEnd = (sweepPos <= 0) || (sweepPos >= turretRange());
+      bool atEnd = (sweepPos <= 0) || (sweepPos >= irPanRange());
       bool windowDone = (firstSeen >= 0) && (!seeBeacon() || atEnd);
 
       if (windowDone) {
         // STEP D: middle of the window, corrected for lag in the sweep direction
         int bearing = (firstSeen + lastSeen) / 2;
         bearing -= (int)(sweepDir * LAG_COMP_DEG);
-        turretSetAngle(bearing);
+        irPanSetAngle(bearing);
 
         // STEP E: how far must the ROBOT turn so its front faces that way? (+ = left)
-        float turnDeg = bearing - turretCenter();
+        float turnDeg = bearing - irPanCenter();
         beaconBearing = bearing;
         turnStart = angle();
         turnLeft = (turnDeg > 0);
@@ -111,16 +111,16 @@ bool faceBeaconUpdate() {
 
       // STEP G2: keep the sensor on the beacon: robot turned left -> servo swings right
       float servoAim = beaconBearing - turnedDeg;
-      turretSetAngle((int)servoAim);
+      irPanSetAngle((int)servoAim);
 
       // STEP G3: done when the servo has come back to center
       bool reached;
       if (turnLeft) {
         diffDriveSet(0, TURN_SPEED);
-        reached = fabs(servoAim - turretCenter()) <= 1;
+        reached = fabs(servoAim - irPanCenter()) <= 1;
       } else {
         diffDriveSet(0, -TURN_SPEED);
-        reached = fabs(servoAim - turretCenter()) <= 1;
+        reached = fabs(servoAim - irPanCenter()) <= 1;
       }
 
       // self-check: "sees" should stay 1 the whole turn. If it drops to 0, the angle
@@ -129,7 +129,7 @@ bool faceBeaconUpdate() {
 
       if (reached) {
         diffDriveStop();
-        turretSetAngle(turretCenter());   // robot faces the beacon, sensor looks straight ahead
+        irPanSetAngle(irPanCenter());   // robot faces the beacon, sensor looks straight ahead
         state = DONE;
       }
       break;

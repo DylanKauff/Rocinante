@@ -1,7 +1,7 @@
 #include <Arduino.h>
-#include "../drivetrain/hbridge.h"
-#include "../drivetrain/encoder.h"
-#include "../drivetrain/pid.h"
+#include "drivetrain/hbridge.h"
+#include "drivetrain/encoder.h"
+#include "drivetrain/pid.h"
 
 static const float TARGET_SPEED = 0;          // counts/s — pick a slow speed at lab
 static const unsigned long CONTROL_MS = 20;   // control loop period

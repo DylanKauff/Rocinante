@@ -1,6 +1,6 @@
 #include <Arduino.h>
-#include "encoder.h"
-#include "hbridge.h"
+#include "drivetrain/encoder.h"
+#include "drivetrain/hbridge.h"
 
 static const int PIN_ENC[2] = {-1, -1};   // {LEFT, RIGHT}
 static volatile long count[2] = {0, 0};   // volatile: changed inside ISR

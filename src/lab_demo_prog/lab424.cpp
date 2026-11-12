@@ -3,9 +3,9 @@
 // Built by the "lab424" env.
 
 #include <Arduino.h>
-#include "../beacon.h"
-#include "../web.h"
-#include "../drivetrain/diff_drive.h"
+#include "sensors/beacon.h"
+#include "comms/web.h"
+#include "drivetrain/diff_drive.h"
 
 static unsigned long lastPrint = 0;
 

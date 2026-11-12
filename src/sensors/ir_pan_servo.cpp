@@ -3,7 +3,7 @@
 //   PULSE_MIN_US -> 0 deg,  halfway -> center,  PULSE_MAX_US -> SERVO_RANGE_DEG
 
 #include <Arduino.h>
-#include "turret.h"
+#include "sensors/ir_pan_servo.h"
 
 // ---- servo settings (change these for a different servo) ----
 static const int SERVO_RANGE_DEG = 270;     // full travel of the servo, in degrees
@@ -19,12 +19,12 @@ static const int MAX_DUTY   = 16383;   // 2^14 - 1
 
 static int currentAngle = SERVO_RANGE_DEG / 2;
 
-void turretSetup() {
+void irPanSetup() {
   ledcAttach(PIN_SERVO, SERVO_FREQ, SERVO_BITS);
-  turretSetAngle(turretCenter());          // start pointing straight ahead
+  irPanSetAngle(irPanCenter());          // start pointing straight ahead
 }
 
-void turretSetAngle(int deg) {
+void irPanSetAngle(int deg) {
   deg = constrain(deg, 0, SERVO_RANGE_DEG);
   currentAngle = deg;
 
@@ -37,6 +37,6 @@ void turretSetAngle(int deg) {
   ledcWrite(PIN_SERVO, duty);
 }
 
-int turretAngle()  { return currentAngle; }
-int turretRange()  { return SERVO_RANGE_DEG; }
-int turretCenter() { return SERVO_RANGE_DEG / 2; }
+int irPanAngle()  { return currentAngle; }
+int irPanRange()  { return SERVO_RANGE_DEG; }
+int irPanCenter() { return SERVO_RANGE_DEG / 2; }
