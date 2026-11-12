@@ -38,10 +38,6 @@ GPIO 2 (RGB LED) and 3 (button) are used on the board itself.
 | 8 (VCC2) | battery (motor power) |
 | 4, 5, 12, 13 | GND |
 
-> **Why 2 pins per motor (not 3):** with EN + IN1 + IN2 for each motor we'd need 12 pins and run out.
-> Tying EN high and putting PWM on IN1/IN2 saves 2 pins. Forward = PWM on 1A, 2A low; reverse = the opposite.
-> **Code change needed:** `drivetrain/hbridge.cpp` must PWM the IN pins instead of EN (4 PWM channels + 1 for the servo; the C3 has 6).
-
 ### Power
 - **All grounds connected together** (ESP32, H-bridge, battery, servo, sensors, Top Hat). I2C won't work without a shared ground.
 - ToF sensors + multiplexer: **3.3 V** from the ESP32.
@@ -86,18 +82,14 @@ Both see it → wall / obstacle / robot.
 
 ---
 
-## 3. Most reliable autonomy — the rules
+## 3. Adding more sensors
 
-1. **Never block.** ToF in continuous mode; read only when data is ready. No `delay()`.
-2. **Filter everything** (`filters/`): median of the last 5 readings; an error/out-of-range reading = *unknown*, never 0.
-3. **Reflex first.** Every loop, before the plan: anything < ~8 cm in front → stop/back up.
-4. **Every behavior times out** and falls back to something else. Nothing waits forever.
-5. **Walls are landmarks.** They never move — use side distances to know/correct where you are.
-6. **Test IR interference early.** ToF sensors pulse IR ~30×/s; if the beacon receiver sees it, it can look like
-   "25 Hz". Shield the receiver and tighten the 25 Hz band if needed.
-7. **Stay autonomous when you can.** Autonomous = shielded from tackles and no stamina cost (R28, R31).
+| Adding… | Plugs into | Uses a GPIO? |
+|---|---|---|
+| Another ToF | next free multiplexer channel (ch4–ch7) | no |
+| Gyro / IMU (e.g. BNO085, BNO055) | I2C wires directly (GPIO 4/5), its own address | no |
+| Any other I2C sensor | I2C wires directly, or a mux channel if its address clashes | no |
+| A switch / simple digital sensor | GPIO 9 (the only spare) | yes |
+| More than that | a second multiplexer (address 0x71) or an I2C GPIO expander | no |
 
----
-
-**Later — gyro:** a BNO085/BNO055 plugs onto the same I2C wires (GPIO 4/5, its own address, no multiplexer
-channel needed), giving a direct heading for accurate turns and odometry. No extra pins.
+**Rule of thumb:** new sensors go on I2C — the pins are full, the bus isn't.
