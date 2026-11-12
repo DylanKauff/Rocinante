@@ -1,13 +1,3 @@
-// WiFi + webpage to drive the robot (4.2.3) and show the beacon (4.2.4).
-// The ESP32 makes its own WiFi network (AP mode) and runs a small web server.
-// The page (PAGE below) calls these URLs:
-//   /                  -> sends the page
-//   /cmd?v=..&w=..     -> v = speed %, w = turn % (-100..100); replies with beacon freq
-//   /auto  /manual     -> start / stop autonomous mode
-//   /beacon            -> replies with beacon freq
-// The page only sends when something changes (max 10/s), plus a keep-alive every
-// 300 ms while moving. Final project: every packet received costs 1 stamina.
-
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
@@ -27,7 +17,7 @@ static WebServer server(80);
 static unsigned long lastCmdTime = 0;
 
 // ---------------------------------------------------------------------------
-// Webpage (HTML + JavaScript). You don't need to edit this.
+// Webpage (HTML + JavaScript). 
 // ---------------------------------------------------------------------------
 static const char PAGE[] = R"rawliteral(
 <!DOCTYPE html><html><head>
@@ -97,36 +87,72 @@ send(true);
 )rawliteral";
 
 // ---------------------------------------------------------------------------
-// Request handlers: one function per URL. YOUR PART (see lesson).
+// Request handlers
 // ---------------------------------------------------------------------------
 
 static void handleRoot() {
-  // TODO: send PAGE as "text/html"
+  server.send(200, "text/html", PAGE);
 }
 
 static void handleCmd() {
-  // TODO: read "v" and "w", convert % -> counts/s, call driveSet(),
-  //       remember the time, reply with the beacon frequency as "text/plain"
+  // 1. read the two numbers out of the URL (they arrive as text, so convert to float)
+  float v = server.arg("v").toFloat();   // speed slider, -100 to 100
+  float w = server.arg("w").toFloat();   // turn slider,  -100 to 100
+
+  // 2. convert percent -> counts/s
+  float speed = v * MAX_SPEED / 100.0;
+  float turn  = w * MAX_TURN / 100.0;
+
+  // 3. drive!
+  driveSet(speed, turn);
+
+  // 4. remember WHEN this command came in (for the safety stop in step 6)
+  lastCmdTime = millis();
+
+  // 5. reply with the beacon frequency (the page shows it)
+  server.send(200, "text/plain", String(beaconFrequency()));
 }
 
 static void handleAuto() {
-  // TODO: start autonomous mode, reply "ok"
+  autoStart();
+  server.send(200, "text/plain", "ok");
 }
 
 static void handleManual() {
-  // TODO: stop autonomous mode, reply "ok"
+  autoStop();
+  server.send(200, "text/plain", "ok");
 }
 
 static void handleBeacon() {
-  // TODO: reply with the beacon frequency as "text/plain"
+  server.send(200, "text/plain", String(beaconFrequency()));
 }
 
 void webSetup() {
-  // TODO: start the WiFi network, connect each URL to its handler, start the server,
-  //       print the IP address to Serial
+  // 1. create the "Rocinante" WiFi network
+  WiFi.softAP(SSID, PASS);
+
+  // 2. connect each URL path to its handler function
+  server.on("/",       handleRoot);
+  server.on("/cmd",    handleCmd);
+  server.on("/auto",   handleAuto);
+  server.on("/manual", handleManual);
+  server.on("/beacon", handleBeacon);
+
+  // 3. start listening for requests
+  server.begin();
+
+  // 4. print the address so you know what to type on your phone
+  Serial.print("Connect to WiFi '");
+  Serial.print(SSID);
+  Serial.print("', then open http://");
+  Serial.println(WiFi.softAPIP());
 }
 
 void webUpdate() {
-  server.handleClient();
-  // TODO: safety — if no /cmd for TIMEOUT_MS, stop the robot
+  server.handleClient();   // answer any waiting requests
+
+  // safety: no command for too long? stop.
+  if (millis() - lastCmdTime >= TIMEOUT_MS) {
+    driveStop();
+  }
 }
