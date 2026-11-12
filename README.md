@@ -1,6 +1,6 @@
-# Rocinante
+# ROCINANTE
 Repository built to win the MEAM 5100 competition.
-Named after Don Quixote's scrappy, battle-worn horse — a humble machine that charges at every target.
+Named after Don Quixote's scrappy, battle-worn scrappy horse.
 
 ESP32-C3 + PlatformIO (Arduino framework). Current goal: Lab 4.2 mobile base.
 
