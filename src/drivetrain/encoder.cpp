@@ -1,17 +1,17 @@
 #include <Arduino.h>
 #include "encoder.h"
-#include "motor.h"
+#include "hbridge.h"
 
 static const int PIN_ENC[2] = {-1, -1};   // {LEFT, RIGHT}
 static volatile long count[2] = {0, 0};   // volatile: changed inside ISR
 
 // --- ISRs: one per wheel, tiny, runs on every pulse ---
 static void IRAM_ATTR leftISR() {
-  count[LEFT] += motorDirection(LEFT);
+  count[LEFT] += hbridgeDirection(LEFT);
 }
 
 static void IRAM_ATTR rightISR() {
-  count[RIGHT] += motorDirection(RIGHT);
+  count[RIGHT] += hbridgeDirection(RIGHT);
 }
 
 void encoderSetup() {

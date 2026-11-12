@@ -1,10 +1,11 @@
-// Lab 4.2 EC3 demo: robot autonomously turns to face the beacon.
+// Lab 4.2 EC3 demo: find the beacon with the servo-mounted IR sensor, turn the robot to face it.
 // Waits 3 s after power-on (set it down, step back), then runs the face-beacon behavior.
 // Built by the "lab42ec3" env.
 
 #include <Arduino.h>
 #include "../beacon.h"
-#include "../motion/drive.h"
+#include "../turret.h"
+#include "../drivetrain/diff_drive.h"
 #include "../behaviors/face_beacon.h"
 
 static const unsigned long START_DELAY_MS = 3000;
@@ -12,8 +13,9 @@ static bool started = false;
 
 void setup() {
   Serial.begin(115200);
-  driveSetup();
+  diffDriveSetup();
   beaconSetup();
+  turretSetup();
 }
 
 void loop() {
@@ -25,8 +27,8 @@ void loop() {
   }
   if (started) {
     bool done = faceBeaconUpdate();
-    if (done) driveStop();
+    if (done) diffDriveStop();
   }
 
-  driveUpdate();
+  diffDriveUpdate();
 }

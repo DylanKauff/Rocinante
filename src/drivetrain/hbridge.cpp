@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include "motor.h"
+#include "hbridge.h"
 
 // pins: {LEFT, RIGHT}
 static const int PIN_EN[2]  = {-1, -1};   // PWM (H-bridge enable)
@@ -11,7 +11,7 @@ static const int PWM_BITS = 10;            // duty range 0..1023
 
 static int lastDir[2] = {1, 1};
 
-void motorSetup() {
+void hbridgeSetup() {
   for (int i = 0; i < 2; i++){
     pinMode(PIN_IN1[i], OUTPUT);
     pinMode(PIN_IN2[i], OUTPUT);
@@ -19,7 +19,7 @@ void motorSetup() {
   }
 }
 
-void motorSet(Wheel w, float power) {
+void hbridgeSet(Wheel w, float power) {
   power = constrain(power, -1, 1);
 
   if (power > 0){
@@ -40,6 +40,6 @@ void motorSet(Wheel w, float power) {
   ledcWrite(PIN_EN[w], duty);
 }
 
-int motorDirection(Wheel w) {
+int hbridgeDirection(Wheel w) {
   return lastDir[w];
 }

@@ -5,13 +5,13 @@
 #include <Arduino.h>
 #include "../beacon.h"
 #include "../web.h"
-#include "../motion/drive.h"
+#include "../drivetrain/diff_drive.h"
 
 static unsigned long lastPrint = 0;
 
 void setup() {
   Serial.begin(115200);
-  driveSetup();     // web.cpp drives through drive, so it must be set up
+  diffDriveSetup();     // web.cpp drives through drive, so it must be set up
   webSetup();
   beaconSetup();
 }
@@ -19,7 +19,7 @@ void setup() {
 void loop() {
   webUpdate();
   beaconUpdate();
-  driveUpdate();
+  diffDriveUpdate();
 
   if (millis() - lastPrint >= 250) {   // print 4x per second
     lastPrint = millis();

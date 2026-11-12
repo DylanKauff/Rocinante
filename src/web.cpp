@@ -2,7 +2,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include "web.h"
-#include "motion/drive.h"
+#include "drivetrain/diff_drive.h"
 #include "auto.h"
 #include "beacon.h"
 
@@ -104,7 +104,7 @@ static void handleCmd() {
   float turn  = w * MAX_TURN / 100.0;
 
   // 3. drive!
-  driveSet(speed, turn);
+  diffDriveSet(speed, turn);
 
   // 4. remember WHEN this command came in (for the safety stop in step 6)
   lastCmdTime = millis();
@@ -153,6 +153,6 @@ void webUpdate() {
 
   // safety: no command for too long? stop.
   if (millis() - lastCmdTime >= TIMEOUT_MS) {
-    driveStop();
+    diffDriveStop();
   }
 }

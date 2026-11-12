@@ -1,5 +1,5 @@
 #pragma once
-#include "motor.h"
+#include "hbridge.h"
 
 void  encoderSetup();
 long  encoderCount(Wheel w);   // total signed counts

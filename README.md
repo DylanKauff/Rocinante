@@ -19,33 +19,60 @@ ESP32-C3 + PlatformIO (Arduino framework). Current goal: Lab 4.2 mobile base.
 2. In `platformio.ini`, set `upload_port` and `monitor_port` to your port (e.g. `COM5`).
 3. Bottom toolbar: **✓** build → **→** upload → **🔌** serial monitor.
 
+## Choosing which program to run (lab demos)
+The repo holds several programs. Each one is a file with its own `setup()`/`loop()`;
+they all share the modules in `drivetrain/`, `behaviors/`, etc. Only **one** program
+is built at a time.
+
+| Demo | Program name | File |
+|---|---|---|
+| 4.2.2 wheel speed control | `lab422` | `src/lab42/lab422.cpp` |
+| 4.2.3 WiFi driving | `lab423` | `src/lab42/lab423.cpp` |
+| 4.2.4 beacon detection | `lab424` | `src/lab42/lab424.cpp` |
+| 4.2 EC3 face the beacon | `lab42ec3` | `src/lab42/lab42ec3.cpp` |
+| Full robot | `robot` | `src/main.cpp` |
+
+**Option A — buttons:** open `platformio.ini`, change this line to the program you want, save,
+then use **✓ / →** as usual:
+```ini
+[platformio]
+default_envs = lab423
+```
+
+**Option B — terminal** (no file edits):
+```
+pio run -e lab423 -t upload
+```
+
+**Adding a new program:** create `src/lab42/<name>.cpp` with `setup()`/`loop()`, then add to `platformio.ini`:
+```ini
+[env:<name>]
+build_src_filter = ${env.build_src_filter} +<lab42/<name>.cpp>
+```
+
 ## Compiling from the terminal
 Open a PlatformIO terminal (VS Code bottom toolbar → terminal icon, or Ctrl+Shift+P → *PlatformIO: New Terminal*), then:
 ```
-pio run                 # compile
-pio run -t upload       # compile + flash to the ESP32
-pio device monitor      # serial output (Ctrl+C to quit)
-pio run -t clean        # delete build files if something gets weird
+pio run                     # compile the default program
+pio run -e lab424           # compile a specific program
+pio run -e lab424 -t upload # compile + flash a specific program
+pio device monitor          # serial output (Ctrl+C to quit)
+pio run -t clean            # delete build files if something gets weird
 ```
 
 ## Layout (`src/`)
 | Path | Job |
 |---|---|
-| `main.cpp` | full robot program (env `robot`) |
-| `lab42/lab422.cpp` | Lab 4.2.2 speed-control demo (env `lab422`) |
-| `lab42/lab423.cpp` | Lab 4.2.3 WiFi driving (env `lab423`) |
-| `lab42/lab424.cpp` | Lab 4.2.4 beacon detection (env `lab424`) |
-| `lab42/lab42ec3.cpp` | Lab 4.2 EC3 face the beacon (env `lab42ec3`) |
-| `behaviors/face_beacon.*` | reusable behavior: spin to face the beacon |
-| `motion/drive.*` | only path to the motors: (speed, turn) → wheel targets → PID |
-| `motion/motor.*` | H-bridge PWM + direction for both wheels |
-| `motion/encoder.*` | photointerrupter counts → wheel speed |
-| `motion/pid.*` | per-wheel speed control |
-| `auto.*` | autonomous state machine (final project) |
-| `web.*` | WiFi + control webpage |
+| `main.cpp` | full robot program |
+| `lab42/` | one program per lab demo (see table above), plus `recitation11.ino` (reference, never built) |
+| `drivetrain/diff_drive.*` | only path to the wheels: (speed, turn) → left/right targets → PID |
+| `drivetrain/hbridge.*` | SN754410 H-bridge: power −1..1 → direction pins + PWM |
+| `drivetrain/encoder.*` | photointerrupter counts → wheel speed |
+| `drivetrain/pid.*` | generic PID controller |
+| `behaviors/face_beacon.*` | find the beacon with the turret, turn the robot to face it |
+| `turret.*` | servo that aims the IR sensor |
 | `beacon.*` | 25 Hz vs 662 Hz IR beacon detection |
-| `recitation11.ino` | old top hat code, kept for reference (not compiled) |
+| `web.*` | WiFi + control webpage |
+| `auto.*` | autonomous state machine (final project) |
 
-Each env in `platformio.ini` builds the shared modules plus one top-level program.
-Build a specific one with `pio run -e lab422` / `pio run -e robot`.
 Pins and tuning values live at the top of the file that uses them.

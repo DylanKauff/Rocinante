@@ -1,12 +1,12 @@
 // Autonomous state machine for SportsBall: find cube -> grab -> score in the live goal.
 // TODO:
-//  - Each state: read sensors, call driveSet(), and switch state when its job is done (or times out).
+//  - Each state: read sensors, call diffDriveSet(), and switch state when its job is done (or times out).
 //  - Pick the goal from beaconFrequency(): 25 Hz = elevated low goal live, 662 Hz = ramp-top goal live.
 //  - Match start = 30 s autonomous with NO WiFi commands (R26); no packets for 3 s = shielded (R28).
 
 #include <Arduino.h>
 #include "auto.h"
-#include "motion/drive.h"
+#include "drivetrain/diff_drive.h"
 #include "beacon.h"
 
 enum State {
@@ -31,7 +31,7 @@ void autoStart() {
 
 void autoStop() {
   enterState(IDLE);
-  driveStop();
+  diffDriveStop();
 }
 
 bool autoRunning() {
