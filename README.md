@@ -88,3 +88,6 @@ src/
 - Include any header by its path from `src/`: `#include "sensors/beacon.h"` (set by `build_flags = -I src`).
 - Function names start with their file's name: `hbridgeSet()`, `irPanSetAngle()`, `diffDriveSet()`.
 - Pins and tuning values live at the top of the file that uses them.
+
+## Hardware
+Wiring, pin map, sensor plan: [docs/hardware.md](docs/hardware.md)
