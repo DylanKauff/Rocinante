@@ -2,7 +2,7 @@
 Repository built to win the MEAM 5100 competition.
 Named after Don Quixote's scrappy, battle-worn horse.
 
-ESP32-C3 + PlatformIO (Arduino framework). Current goal: Lab 4.2 mobile base.
+ESP32-C3 + PlatformIO (Arduino framework).
 
 ## Setup (first time)
 1. Install [VS Code](https://code.visualstudio.com/) and [Git](https://git-scm.com/).
@@ -65,7 +65,7 @@ pio run -t clean            # delete build files if something gets weird
 src/
 ├── main.cpp          full robot program
 ├── lab42*.cpp        lab demo programs (table above)
-├── lab_demo_prog/    recitation11.ino (reference, never built)
+├── recitation11.ino  Top Hat reference code (never built)
 ├── drivetrain/       makes the wheels move
 ├── sensors/          reads the world
 ├── comms/            talks to the outside world (phone, later the Top Hat)
