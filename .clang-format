@@ -1,0 +1,9 @@
+# Code style for the C++ formatter (VS Code formats changed lines on save).
+BasedOnStyle: Google
+IndentWidth: 2
+ColumnLimit: 0                       # never re-wrap lines you wrote
+AlignTrailingComments: true
+AlignConsecutiveAssignments: Consecutive
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+SortIncludes: Never

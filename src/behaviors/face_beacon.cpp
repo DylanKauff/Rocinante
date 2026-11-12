@@ -7,6 +7,7 @@
 #include "sensors/beacon.h"
 #include "drivetrain/diff_drive.h"
 #include "drivetrain/encoder.h"
+#include "debug_log.h"
 
 // ---- tuning (set at lab) ----
 
@@ -133,8 +134,8 @@ bool faceBeaconUpdate() {
         reached = fabs(servoAim - irPanCenter()) <= 1;
       }
 
-      // self-check: "sees" should stay 1 the whole turn
-      Serial.printf("turned %.1f deg | servo %.1f | sees %d\n", turnedDeg, servoAim, seeBeacon());
+      // self-check: "sees" should stay 1 the whole turn (needs -D DEBUG)
+      LOG_EVERY(100, "turned %.1f deg | servo %.1f | sees %d", turnedDeg, servoAim, seeBeacon());
 
       if (reached) {
         diffDriveStop();

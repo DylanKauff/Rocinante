@@ -1,4 +1,6 @@
 # ROCINANTE
+[![Build](https://github.com/DylanKauff/Rocinante/actions/workflows/build.yml/badge.svg)](https://github.com/DylanKauff/Rocinante/actions/workflows/build.yml)
+
 Repository built to win the MEAM 5100 competition.
 Named after Don Quixote's scrappy, battle-worn horse.
 
@@ -15,9 +17,10 @@ ESP32-C3 + PlatformIO (Arduino framework).
    First open downloads the ESP32 toolchain (~5–10 min, watch the bottom status bar).
 
 ## Build and flash
-1. Plug in the ESP32. Find its port: Windows Device Manager → *Ports (COM & LPT)*.
-2. In `platformio.ini`, set `upload_port` and `monitor_port` to your port (e.g. `COM5`).
-3. Bottom toolbar: **✓** build → **→** upload → **🔌** serial monitor.
+1. Plug in the ESP32 (the port is found automatically).
+2. Bottom toolbar: **✓** build → **→** upload → **🔌** serial monitor.
+
+Several boards plugged in? Add `upload_port = COM5` (your port, from Device Manager → *Ports*) under `[env]` in `platformio.ini`.
 
 ## Choosing which program to run (lab demos)
 The repo holds several programs. Each one is a file with its own `setup()`/`loop()`;
@@ -60,6 +63,26 @@ pio device monitor          # serial output (Ctrl+C to quit)
 pio run -t clean            # delete build files if something gets weird
 ```
 
+## Debug printing
+Use `LOG` instead of `Serial.printf` for debug output — it can be switched off without deleting anything:
+```cpp
+#include "debug_log.h"
+LOG("speed %.1f", speed);               // prints one line (newline added for you)
+LOG_EVERY(200, "angle %d", a);          // at most once every 200 ms — safe inside fast loops
+```
+Turn it **on** for a program in `platformio.ini` (off by default → the prints vanish, zero cost):
+```ini
+[env:lab423]
+build_flags = ${env.build_flags} -D DEBUG
+```
+
+## Build check (GitHub)
+Every push builds all programs on GitHub: ✅ / ❌ shows next to each commit and on the badge at the top.
+Adding a new program? Also add its name to the list in `.github/workflows/build.yml`.
+
+## Code style
+VS Code formats the lines you change on save, using `.clang-format`. Files also auto-save.
+
 ## Layout (`src/`)
 ```
 src/
@@ -75,6 +98,7 @@ src/
 
 | Path | Job |
 |---|---|
+| `debug_log.h` | `LOG` / `LOG_EVERY` debug prints, on/off per program |
 | `drivetrain/diff_drive.*` | only path to the wheels: (speed, turn) → left/right targets → PID |
 | `drivetrain/hbridge.*` | SN754410 H-bridge: power −1..1 → direction pins + PWM |
 | `drivetrain/encoder.*` | photointerrupter counts → wheel speed |

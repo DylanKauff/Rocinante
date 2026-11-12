@@ -1,0 +1,11 @@
+{
+    // Format C++ on save, using the repo's .clang-format.
+    // "modifications" = only the lines you changed are touched, never the whole file.
+    "[cpp]": {
+        "editor.formatOnSave": true,
+        "editor.formatOnSaveMode": "modifications"
+    },
+    "C_Cpp.clang_format_style": "file",
+    // Save automatically so builds never use an old version of a file.
+    "files.autoSave": "afterDelay"
+}
