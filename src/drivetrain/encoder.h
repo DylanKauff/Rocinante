@@ -1,6 +1,12 @@
+// Wheel encoders: counts photointerrupter pulses and turns them into wheel speed.
 #pragma once
 #include "drivetrain/hbridge.h"
 
-void  encoderSetup();
-long  encoderCount(Wheel w);   // total signed counts
-float encoderSpeed(Wheel w);   // counts per second since last call
+/// Set up the encoder pins and their interrupts. Call once in setup().
+void encoderSetup();
+
+/// Total pulses counted since power-on (+ forward, - reverse).
+long encoderCount(Wheel w);
+
+/// Wheel speed in counts per second, measured since the LAST call. Call from one place only.
+float encoderSpeed(Wheel w);

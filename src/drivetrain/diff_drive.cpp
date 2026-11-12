@@ -1,8 +1,5 @@
-// Turns (speed, turn) into left/right wheel targets and runs the PID loop.
-// TODO:
-//  - diffDriveSet(): convert speed + turn into target[LEFT] and target[RIGHT].
-//  - diffDriveUpdate(): every CONTROL_MS, for each wheel: encoderSpeed -> pidUpdate -> hbridgeSet.
-//  - Final project R4/R33: if stamina is 0 (benched), force the motors to 0 no matter what.
+// Differential drive: (speed, turn) -> left/right targets; every 20 ms: encoder -> PID -> motor.
+// TODO (final project R4/R33): if stamina is 0 (benched), force the motors to 0.
 
 #include <Arduino.h>
 #include "drivetrain/diff_drive.h"
@@ -10,9 +7,12 @@
 #include "drivetrain/encoder.h"
 #include "drivetrain/pid.h"
 
-static const unsigned long CONTROL_MS = 20;   // PID rate (50 Hz)
+/// Time between PID steps in ms (20 ms = 50 Hz).
+static const unsigned long CONTROL_MS = 20;
 
-static float target[2] = {0, 0};             // counts/s, {LEFT, RIGHT}
+/// Target speed per wheel in counts/s {LEFT, RIGHT}.
+static float target[2] = {0, 0};
+/// millis() of the last PID step.
 static unsigned long lastControl = 0;
 
 void diffDriveSetup() {
@@ -21,15 +21,14 @@ void diffDriveSetup() {
 }
 
 void diffDriveSet(float speed, float turn) {
-  target[LEFT] = speed - turn;
-  target[RIGHT] =  speed + turn;
+  target[LEFT]  = speed - turn;
+  target[RIGHT] = speed + turn;
 }
 
 void diffDriveStop() {
   diffDriveSet(0, 0);
 }
 
-// Same loop as lab422.cpp, but each wheel chases its own target[w].
 void diffDriveUpdate() {
   unsigned long now = millis();
 

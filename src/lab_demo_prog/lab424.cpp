@@ -1,17 +1,16 @@
-// Lab 4.2.4 demo: detect the beacon frequency (25 Hz vs 662 Hz).
-// Shows it on the Serial monitor and on the web page ("Read beacon" button).
-// Built by the "lab424" env.
+// Lab 4.2.4 demo: detect the beacon (25 / 662 Hz); shown on Serial and the web page.
 
 #include <Arduino.h>
 #include "sensors/beacon.h"
 #include "comms/web.h"
 #include "drivetrain/diff_drive.h"
 
+/// millis() of the last Serial print.
 static unsigned long lastPrint = 0;
 
 void setup() {
   Serial.begin(115200);
-  diffDriveSetup();     // web.cpp drives through drive, so it must be set up
+  diffDriveSetup();   // the web page drives through diff_drive, so set it up
   webSetup();
   beaconSetup();
 }

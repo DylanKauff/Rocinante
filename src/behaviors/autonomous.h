@@ -1,7 +1,14 @@
+// Autonomous mode: the match plan (find cube -> grab -> score). Shielded from tackles while running.
 #pragma once
 
-// Autonomous behavior (final project). While running, it is "shielded" from tackles.
-void autonomousStart();      // begin autonomous (e.g. match start, or button on web page)
-void autonomousStop();       // hand control back to the web page
+/// Start autonomous mode (match start, or the Auto button on the web page).
+void autonomousStart();
+
+/// Stop autonomous mode and the robot; manual control takes over.
+void autonomousStop();
+
+/// true while autonomous mode is running.
 bool autonomousRunning();
-void autonomousUpdate();     // call every loop() while running
+
+/// Run one step of the plan. Call every loop() while running.
+void autonomousUpdate();

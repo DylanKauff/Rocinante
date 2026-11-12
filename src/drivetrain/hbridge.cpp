@@ -1,24 +1,28 @@
-// SN754410 H-bridge, 2 pins per motor (see docs/hardware.md).
-// EN is tied to 5 V on the board (always enabled). Speed + direction both come from IN1/IN2:
-//   forward: PWM on IN1, IN2 = 0      reverse: IN1 = 0, PWM on IN2      stop: both 0
-// If a wheel spins the wrong way, swap its IN1/IN2 numbers below (no rewiring needed).
+// SN754410 H-bridge, 2 pins per motor: PWM on IN1 = forward, PWM on IN2 = reverse (EN tied to 5 V).
+// Wheel spins the wrong way? Swap its IN1/IN2 numbers below.
+// Old 3-pin (EN) version: git checkout hbridge-3pin -- src/drivetrain/hbridge.cpp
 
 #include <Arduino.h>
 #include "drivetrain/hbridge.h"
 
-// pins: {LEFT, RIGHT}
-static const int PIN_IN1[2] = {6, 18};    // SN754410 pin 2 (1A) / pin 10 (3A)
-static const int PIN_IN2[2] = {7, 19};    // SN754410 pin 7 (2A) / pin 15 (4A)
+/// Forward pin for each motor {LEFT, RIGHT} (SN754410 pin 2 / pin 10).
+static const int PIN_IN1[2] = {6, 18};
+/// Reverse pin for each motor {LEFT, RIGHT} (SN754410 pin 7 / pin 15).
+static const int PIN_IN2[2] = {7, 19};
 
-static const int PWM_FREQ = 1000;          // Hz
-static const int PWM_BITS = 10;            // duty range 0..1023
+/// PWM frequency in Hz.
+static const int PWM_FREQ = 1000;
+/// PWM resolution in bits (10 bits -> duty 0..1023).
+static const int PWM_BITS = 10;
+/// Largest duty value (100% on) for PWM_BITS.
 static const int MAX_DUTY = 1023;
 
+/// Last commanded direction per motor: +1 forward, -1 reverse (encoders use this).
 static int lastDir[2] = {1, 1};
 
 void hbridgeSetup() {
   for (int i = 0; i < 2; i++) {
-    ledcAttach(PIN_IN1[i], PWM_FREQ, PWM_BITS);   // both pins carry PWM now
+    ledcAttach(PIN_IN1[i], PWM_FREQ, PWM_BITS);   // both pins carry PWM
     ledcAttach(PIN_IN2[i], PWM_FREQ, PWM_BITS);
     ledcWrite(PIN_IN1[i], 0);                     // start stopped
     ledcWrite(PIN_IN2[i], 0);

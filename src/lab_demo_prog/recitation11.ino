@@ -1,3 +1,4 @@
+// Recitation 11 reference (not built): button counter + Top Hat I2C (send count, read health). Future comms/tophat.
 #include "Wire.h"
 
 // change the pins to whichever you choose

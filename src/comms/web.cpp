@@ -1,3 +1,6 @@
+// Web control: ESP32 makes its own WiFi (AP mode) and serves a page; URLs below drive the robot.
+//   /  page    /cmd?v=..&w=..  drive (% speed, % turn)    /auto  /manual  mode    /beacon  frequency
+
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
@@ -6,19 +9,24 @@
 #include "behaviors/autonomous.h"
 #include "sensors/beacon.h"
 
+/// WiFi network name the robot creates.
 static const char* SSID = "Rocinante";
-static const char* PASS = "changeme123";   // 8+ characters
+/// WiFi password (8+ characters).
+static const char* PASS = "changeme123";
 
-static const float MAX_SPEED = 0;    // counts/s at 100% speed slider — set at lab
-static const float MAX_TURN  = 0;    // counts/s at 100% turn slider — set at lab
-static const unsigned long TIMEOUT_MS = 1000;   // no command this long -> stop
+/// Wheel speed (counts/s) at 100% on the speed slider. Set at lab.
+static const float MAX_SPEED = 0;
+/// Turn rate (counts/s) at 100% on the turn slider. Set at lab.
+static const float MAX_TURN  = 0;
+/// No command for this long (ms) = connection lost -> stop.
+static const unsigned long TIMEOUT_MS = 1000;
 
+/// Web server listening on port 80 (normal http).
 static WebServer server(80);
+/// millis() of the last drive command (for the safety stop).
 static unsigned long lastCmdTime = 0;
 
-// ---------------------------------------------------------------------------
-// Webpage (HTML + JavaScript). 
-// ---------------------------------------------------------------------------
+/// The control page (HTML + JavaScript) sent to the phone. No need to edit.
 static const char PAGE[] = R"rawliteral(
 <!DOCTYPE html><html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -90,10 +98,12 @@ send(true);
 // Request handlers
 // ---------------------------------------------------------------------------
 
+/// "/" -> send the control page.
 static void handleRoot() {
   server.send(200, "text/html", PAGE);
 }
 
+/// "/cmd?v=..&w=.." -> drive (v, w in % -100..100); replies with the beacon frequency.
 static void handleCmd() {
   // 1. read the two numbers out of the URL (they arrive as text, so convert to float)
   float v = server.arg("v").toFloat();   // speed slider, -100 to 100
@@ -113,16 +123,19 @@ static void handleCmd() {
   server.send(200, "text/plain", String(beaconFrequency()));
 }
 
+/// "/auto" -> start autonomous mode.
 static void handleAuto() {
   autonomousStart();
   server.send(200, "text/plain", "ok");
 }
 
+/// "/manual" -> stop autonomous mode.
 static void handleManual() {
   autonomousStop();
   server.send(200, "text/plain", "ok");
 }
 
+/// "/beacon" -> reply with the beacon frequency.
 static void handleBeacon() {
   server.send(200, "text/plain", String(beaconFrequency()));
 }

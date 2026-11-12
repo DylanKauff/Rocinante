@@ -1,11 +1,18 @@
+// IR pan servo: swings the IR sensor left/right. Center angle = straight ahead, higher = more left.
+// (If it's mirrored at lab, swap PULSE_MIN_US and PULSE_MAX_US in ir_pan_servo.cpp.)
 #pragma once
 
-// The servo that carries the IR sensor (IR pan servo).
-// Angles go from 0 to irPanRange(); irPanCenter() (half the range) = straight ahead.
-// Higher angle = further LEFT (check at lab — if it's mirrored, swap PULSE_MIN_US and
-// PULSE_MAX_US in pan servo.cpp).
+/// Set up the servo PWM and point straight ahead. Call once in setup().
 void irPanSetup();
-void irPanSetAngle(int deg);   // 0..irPanRange()
-int  irPanAngle();             // last angle we commanded
-int  irPanRange();             // full travel in degrees (e.g. 270)
-int  irPanCenter();            // straight ahead (half the range)
+
+/// Point the sensor at an angle, 0..irPanRange() degrees.
+void irPanSetAngle(int deg);
+
+/// Last angle the servo was told to go to (degrees).
+int irPanAngle();
+
+/// Full travel of the servo in degrees (e.g. 270).
+int irPanRange();
+
+/// Straight-ahead angle (half the range).
+int irPanCenter();

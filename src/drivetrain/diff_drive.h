@@ -1,7 +1,14 @@
+// Differential drive: the ONLY way other code moves the robot (speed + turn -> both wheels).
 #pragma once
 
-// The ONLY way anything moves the robot. Web control and autonomous.cpp both call diffDriveSet().
+/// Set up motors and encoders. Call once in setup().
 void diffDriveSetup();
-void diffDriveSet(float speed, float turn);   // speed: forward (counts/s), turn: + = left, - = right
+
+/// Ask for a motion. speed: forward counts/s. turn: + = left, - = right (counts/s).
+void diffDriveSet(float speed, float turn);
+
+/// Stop both wheels.
 void diffDriveStop();
-void diffDriveUpdate();                       // call every loop(); runs PID at a fixed rate
+
+/// Run the speed control (PID every 20 ms). Call every loop().
+void diffDriveUpdate();

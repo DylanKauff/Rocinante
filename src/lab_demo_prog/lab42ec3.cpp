@@ -1,6 +1,4 @@
-// Lab 4.2 EC3 demo: find the beacon with the servo-mounted IR sensor, turn the robot to face it.
-// Waits 3 s after power-on (set it down, step back), then runs the face-beacon behavior.
-// Built by the "lab42ec3" env.
+// Lab 4.2 EC3 demo: 3 s after power-on, find the beacon and turn the robot to face it.
 
 #include <Arduino.h>
 #include "sensors/beacon.h"
@@ -8,7 +6,9 @@
 #include "drivetrain/diff_drive.h"
 #include "behaviors/face_beacon.h"
 
+/// Wait this long after power-on before starting (time to set it down and step back).
 static const unsigned long START_DELAY_MS = 3000;
+/// true once the face-beacon behavior has been started.
 static bool started = false;
 
 void setup() {

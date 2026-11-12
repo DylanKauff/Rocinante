@@ -1,6 +1,8 @@
+// Face-beacon behavior: find the beacon with the IR pan servo, then turn the robot to face it.
 #pragma once
 
-// Behavior: find the IR beacon with the servo-mounted sensor, then turn the robot to face it.
-// Reusable: lab42ec3.cpp uses it now, autonomous.cpp can use it in the final project.
-void faceBeaconStart();    // begin (or restart)
-bool faceBeaconUpdate();   // call every loop(); returns true once facing the beacon
+/// Start (or restart) the search. The robot stops and the servo begins sweeping.
+void faceBeaconStart();
+
+/// Run one step. Call every loop(). Returns true once the robot faces the beacon.
+bool faceBeaconUpdate();
