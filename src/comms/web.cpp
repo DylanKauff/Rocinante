@@ -14,9 +14,9 @@ static const char* SSID = "Rocinante";
 /// WiFi password (8+ characters).
 static const char* PASS = "changeme123";
 
-/// Forward/back wheel speed (counts/s) when ▲/▼ (W/S) is held. Set at lab.
+/// Wheel speed (counts/s) for ▲/▼ (W/S) held, or speed slider at 100%. Set at lab.
 static const float MAX_SPEED = 0;
-/// Turn rate (counts/s) when ◀/▶ (A/D) is held. Set at lab.
+/// Turn rate (counts/s) for ◀/▶ (A/D) held, or turn slider at 100%. Set at lab.
 static const float MAX_TURN  = 0;
 /// No command for this long (ms) = connection lost -> stop.
 static const unsigned long TIMEOUT_MS = 1000;
@@ -36,25 +36,45 @@ static const char PAGE[] = R"rawliteral(
        -webkit-user-select:none;user-select:none}
   h2{margin:0 0 4px}
   #status{font-size:14px;color:#aaa}
-  .hint{font-size:13px;color:#888;margin:12px 0 8px}
+  .tabs{display:flex;gap:8px;margin:12px 0}
+  .tabs button{flex:1;font-size:16px;padding:10px;border:0;border-radius:8px;background:#333;color:#aaa}
+  .tabs button.on{background:#1565c0;color:#fff}
+  .hint{font-size:13px;color:#888;margin:4px 0 8px}
   .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 20px}
   .pad button{height:84px;font-size:32px;background:#333;color:#eee;border:0;border-radius:12px;
               touch-action:none;-webkit-touch-callout:none}
   .pad button.on{background:#2e7d32}
+  .row{margin:18px 0}
+  label{display:flex;justify-content:space-between;font-size:18px}
+  input[type=range]{width:100%;height:40px}
+  #stop{width:100%;font-size:24px;padding:14px;border:0;border-radius:8px;margin:4px 0 20px;background:#c62828;color:#fff}
   .half{display:flex;gap:8px}
   .half button,#readBeacon{flex:1;font-size:18px;padding:14px;border:0;border-radius:8px;background:#444;color:#eee}
   #readBeacon{width:100%;margin-top:8px}
-  .row{margin:18px 0}
   #beacon{font-size:22px}
 </style></head><body>
 <h2>Rocinante</h2>
 <div id="status">connecting...</div>
-<div class="hint">Hold a button (or W A S D) to drive. Release = stop.</div>
 
-<div class="pad">
-  <span></span><button id="up">&#9650;</button><span></span>
-  <button id="left">&#9664;</button><span></span><button id="right">&#9654;</button>
-  <span></span><button id="down">&#9660;</button><span></span>
+<div class="tabs"><button id="tabButtons">Buttons / WASD</button><button id="tabSliders">Sliders</button></div>
+
+<!-- mode 1: hold-to-drive arrow pad + W A S D -->
+<div id="modeButtons">
+  <div class="hint">Hold a button (or W A S D) to drive. Release = stop.</div>
+  <div class="pad">
+    <span></span><button id="up">&#9650;</button><span></span>
+    <button id="left">&#9664;</button><span></span><button id="right">&#9654;</button>
+    <span></span><button id="down">&#9660;</button><span></span>
+  </div>
+</div>
+
+<!-- mode 2: speed + turn sliders + STOP -->
+<div id="modeSliders">
+  <div class="row"><label>Speed <span id="vLabel">0%</span></label>
+    <input type="range" id="v" min="-100" max="100" value="0"></div>
+  <div class="row"><label>Turn (snaps back) <span id="wLabel">0%</span></label>
+    <input type="range" id="w" min="-100" max="100" value="0"></div>
+  <button id="stop">STOP</button>
 </div>
 
 <div class="half"><button id="auto">Auto</button><button id="manual">Manual</button></div>
@@ -64,8 +84,8 @@ static const char PAGE[] = R"rawliteral(
 
 <script>
 const $ = id => document.getElementById(id);
-// which directions are held right now (from buttons or keys)
-const held = {up:false, down:false, left:false, right:false};
+const held = {up:false, down:false, left:false, right:false};   // arrow pad state
+let mode = 'buttons';                                            // 'buttons' or 'sliders'
 let v = 0, w = 0, lastSent = '', lastSendTime = 0;
 
 function showBeacon(t){ $('beacon').textContent = (t.trim() === '0') ? 'none' : t.trim(); }
@@ -78,22 +98,43 @@ function send(force){
           .catch(() => { $('status').textContent = 'NO CONNECTION'; });
 }
 
-// held directions -> speed % and turn % (combos work: up+left = curve left)
-function update(){
-  v = (held.up ? 100 : 0) - (held.down ? 100 : 0);
-  w = (held.left ? 100 : 0) - (held.right ? 100 : 0);
-  for (const d in held) $(d).classList.toggle('on', held[d]);
-  send(false);
-}
-function press(d, isDown){ if (held[d] !== isDown) { held[d] = isDown; update(); } }
-
 // at most 10 sends/s, only on change; keep-alive every 300 ms while moving
 setInterval(() => {
   if ((v !== 0 || w !== 0) && Date.now() - lastSendTime > 300) send(true);
   else send(false);
 }, 100);
 
-// on-screen buttons: hold to drive, release to stop
+// stop everything and reset both control sets
+function stopAll(){
+  for (const d in held) { held[d] = false; $(d).classList.remove('on'); }
+  $('v').value = 0; $('w').value = 0; $('vLabel').textContent = '0%'; $('wLabel').textContent = '0%';
+  v = 0; w = 0; send(true);
+}
+
+// switch between the two control modes (robot stops when you switch)
+function setMode(m){
+  mode = m;
+  $('modeButtons').style.display = (m === 'buttons') ? '' : 'none';
+  $('modeSliders').style.display = (m === 'sliders') ? '' : 'none';
+  $('tabButtons').classList.toggle('on', m === 'buttons');
+  $('tabSliders').classList.toggle('on', m === 'sliders');
+  try { localStorage.setItem('mode', m); } catch (e) {}
+  stopAll();
+}
+$('tabButtons').onclick = () => setMode('buttons');
+$('tabSliders').onclick = () => setMode('sliders');
+
+// ---- mode 1: arrow pad + W A S D ----
+function updateFromPad(){
+  v = (held.up ? 100 : 0) - (held.down ? 100 : 0);
+  w = (held.left ? 100 : 0) - (held.right ? 100 : 0);
+  for (const d in held) $(d).classList.toggle('on', held[d]);
+  send(false);
+}
+function press(d, isDown){
+  if (mode !== 'buttons') return;
+  if (held[d] !== isDown) { held[d] = isDown; updateFromPad(); }
+}
 for (const d in held) {
   const b = $(d);
   b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); press(d, true); });
@@ -101,19 +142,24 @@ for (const d in held) {
     b.addEventListener(ev, () => press(d, false));
   b.addEventListener('contextmenu', e => e.preventDefault());
 }
-
-// keyboard: W A S D
 const keys = {w:'up', s:'down', a:'left', d:'right'};
 document.addEventListener('keydown', e => { const d = keys[e.key.toLowerCase()]; if (d) { e.preventDefault(); press(d, true); } });
 document.addEventListener('keyup',   e => { const d = keys[e.key.toLowerCase()]; if (d) press(d, false); });
-// switched tabs/apps while holding a key? release everything
-window.addEventListener('blur', () => { for (const d in held) held[d] = false; update(); });
+window.addEventListener('blur', () => { if (mode === 'buttons') stopAll(); });
+
+// ---- mode 2: sliders + STOP ----
+$('v').oninput = e => { v = +e.target.value; $('vLabel').textContent = v + '%'; };
+$('w').oninput = e => { w = +e.target.value; $('wLabel').textContent = w + '%'; };
+$('w').onchange = () => { w = 0; $('w').value = 0; $('wLabel').textContent = '0%'; };
+$('stop').onclick = stopAll;
 
 $('auto').onclick   = () => fetch('/auto');
 $('manual').onclick = () => fetch('/manual');
 $('readBeacon').onclick = () => fetch('/beacon').then(r => r.text()).then(showBeacon);
 
-send(true);
+let saved = 'buttons';
+try { saved = localStorage.getItem('mode') || 'buttons'; } catch (e) {}
+setMode(saved);
 </script></body></html>
 )rawliteral";
 
