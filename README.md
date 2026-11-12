@@ -33,6 +33,10 @@ pio run -t clean        # delete build files if something gets weird
 |---|---|
 | `main.cpp` | full robot program (env `robot`) |
 | `lab42/lab422.cpp` | Lab 4.2.2 speed-control demo (env `lab422`) |
+| `lab42/lab423.cpp` | Lab 4.2.3 WiFi driving (env `lab423`) |
+| `lab42/lab424.cpp` | Lab 4.2.4 beacon detection (env `lab424`) |
+| `lab42/lab42ec3.cpp` | Lab 4.2 EC3 face the beacon (env `lab42ec3`) |
+| `behaviors/face_beacon.*` | reusable behavior: spin to face the beacon |
 | `motion/drive.*` | only path to the motors: (speed, turn) → wheel targets → PID |
 | `motion/motor.*` | H-bridge PWM + direction for both wheels |
 | `motion/encoder.*` | photointerrupter counts → wheel speed |
