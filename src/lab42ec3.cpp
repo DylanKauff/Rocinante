@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 #include "sensors/beacon.h"
-#include "sensors/ir_pan_servo.h"
+#include "sensors/ir_pan.h"
 #include "drivetrain/diff_drive.h"
 #include "behaviors/face_beacon.h"
 

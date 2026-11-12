@@ -1,7 +1,7 @@
 // IR pan servo: angle -> pulse width (us) -> PWM duty at 50 Hz.
 
 #include <Arduino.h>
-#include "sensors/ir_pan_servo.h"
+#include "sensors/ir_pan.h"
 
 // ---- servo settings (change these for a different servo) ----
 

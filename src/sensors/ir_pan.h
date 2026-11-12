@@ -1,5 +1,5 @@
 // IR pan servo: swings the IR sensor left/right. Center angle = straight ahead, higher = more left.
-// (If it's mirrored at lab, swap PULSE_MIN_US and PULSE_MAX_US in ir_pan_servo.cpp.)
+// (If it's mirrored at lab, swap PULSE_MIN_US and PULSE_MAX_US in ir_pan.cpp.)
 #pragma once
 
 /// Set up the servo PWM and point straight ahead. Call once in setup().
