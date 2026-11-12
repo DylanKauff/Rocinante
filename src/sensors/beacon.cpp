@@ -5,7 +5,7 @@
 #include <Arduino.h>
 #include "sensors/beacon.h"
 
-static const int PIN_IR = -1;                    // output of your Lab 2 IR circuit
+static const int PIN_IR = 10;                    // output of your Lab 2 IR circuit (docs/hardware.md)
 static const unsigned long TIMEOUT_US = 100000;  // no edge for 100 ms -> no beacon
 
 static volatile unsigned long period   = 0;     // us between the last two rising edges

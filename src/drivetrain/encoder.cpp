@@ -2,7 +2,7 @@
 #include "drivetrain/encoder.h"
 #include "drivetrain/hbridge.h"
 
-static const int PIN_ENC[2] = {-1, -1};   // {LEFT, RIGHT}
+static const int PIN_ENC[2] = {0, 1};     // {LEFT, RIGHT} (see docs/hardware.md)
 static volatile long count[2] = {0, 0};   // volatile: changed inside ISR
 
 // --- ISRs: one per wheel, tiny, runs on every pulse ---

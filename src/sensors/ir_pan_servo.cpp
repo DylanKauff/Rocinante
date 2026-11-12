@@ -9,7 +9,7 @@
 static const int SERVO_RANGE_DEG = 270;     // full travel of the servo, in degrees
 static const int PULSE_MIN_US    = 500;     // pulse width at 0 deg               (tune at lab)
 static const int PULSE_MAX_US    = 2500;    // pulse width at SERVO_RANGE_DEG     (tune at lab)
-static const int PIN_SERVO       = -1;
+static const int PIN_SERVO       = 8;       // docs/hardware.md
 
 // ---- PWM settings ----
 static const int SERVO_FREQ = 50;      // Hz -> one pulse every 20,000 us
