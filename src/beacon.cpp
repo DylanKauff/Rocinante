@@ -14,15 +14,39 @@ static int freq = 0;                            // 25, 662, or 0
 
 // runs on every rising edge of the IR signal
 static void IRAM_ATTR irISR() {
-  // TODO (lesson step 1)
+  unsigned long now = micros();
+  period = now - lastEdge;
+  lastEdge = now;
 }
 
 void beaconSetup() {
-  // TODO (lesson step 2)
+  pinMode(PIN_IR, INPUT);
+  attachInterrupt(digitalPinToInterrupt(PIN_IR), irISR, RISING);
 }
 
 void beaconUpdate() {
-  // TODO (lesson step 3)
+  // 1. copy the ISR's values into normal variables first
+  //    (the ISR could change them halfway through our math otherwise)
+  unsigned long last = lastEdge;
+  unsigned long p = period;
+
+  // 2. no edge for a long time? beacon not visible.
+  if (micros() - last > TIMEOUT_US) {
+    freq = 0;
+    return;               // "return" = leave the function right now
+  }
+
+  // 3. period -> frequency
+  float f = 1 / (p / 1e6);
+
+  // 4. classify (real signals are never exactly 25.000 or 662.000, so use ranges)
+  if (f > 15 && f < 40) {
+    freq = 25;
+  } else if (f > 500 && f < 850) {
+    freq = 662;
+  } else {
+    freq = 0;             // some frequency we don't recognize (noise)
+  }
 }
 
 int beaconFrequency() {
