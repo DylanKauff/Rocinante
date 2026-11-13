@@ -6,9 +6,9 @@
 #include "drivetrain/hbridge.h"
 
 /// Forward pin for each motor {LEFT, RIGHT} (SN754410 pin 2 / pin 10).
-static const int PIN_IN1[2] = {6, 18};
+static const int PIN_IN1[2] = {25, 32};
 /// Reverse pin for each motor {LEFT, RIGHT} (SN754410 pin 7 / pin 15).
-static const int PIN_IN2[2] = {7, 19};
+static const int PIN_IN2[2] = {26, 33};
 
 /// PWM frequency in Hz.
 static const int PWM_FREQ = 1000;

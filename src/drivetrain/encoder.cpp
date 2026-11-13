@@ -5,7 +5,7 @@
 #include "drivetrain/hbridge.h"
 
 /// Encoder signal pin per wheel {LEFT, RIGHT}.
-static const int PIN_ENC[2] = {0, 1};
+static const int PIN_ENC[2] = {34, 35};
 /// Running pulse count per wheel. volatile: changed inside the interrupts.
 static volatile long count[2] = {0, 0};
 

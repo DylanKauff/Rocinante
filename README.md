@@ -4,7 +4,7 @@
 Repository built to win the MEAM 5100 competition.
 Named after Don Quixote's scrappy, battle-worn horse.
 
-ESP32-C3 + PlatformIO (Arduino framework).
+ESP32-WROOM-32E + PlatformIO (Arduino framework). Wiring: [docs/hardware.md](docs/hardware.md).
 
 ## Setup (first time)
 1. Install [VS Code](https://code.visualstudio.com/) and [Git](https://git-scm.com/).

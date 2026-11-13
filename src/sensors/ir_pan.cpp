@@ -12,7 +12,7 @@ static const int PULSE_MIN_US    = 500;
 /// Pulse width (us) that means SERVO_RANGE_DEG. Tune at lab.
 static const int PULSE_MAX_US    = 2500;
 /// Servo signal pin.
-static const int PIN_SERVO       = 8;
+static const int PIN_SERVO       = 18;
 
 // ---- PWM settings ----
 

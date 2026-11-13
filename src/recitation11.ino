@@ -3,10 +3,10 @@
 
 // change the pins to whichever you choose
 // (renamed from SDA/SCL: those names already exist in the ESP32 core)
-#define SDA_PIN 5
-#define SCL_PIN 4
-#define BUTTON 6
-#define LED 7
+#define SDA_PIN 21
+#define SCL_PIN 22
+#define BUTTON 27
+#define LED 4
 
 // by default all tophat addresses are 0x28
 #define TOPHATADDRESS 0x28

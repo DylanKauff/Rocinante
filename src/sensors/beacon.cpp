@@ -4,7 +4,7 @@
 #include "sensors/beacon.h"
 
 /// Pin wired to the IR circuit's output.
-static const int PIN_IR = 10;
+static const int PIN_IR = 19;
 /// No pulse for this long (us) = beacon not visible.
 static const unsigned long TIMEOUT_US = 100000;
 
