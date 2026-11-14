@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [lab422, lab423, lab424, lab42ec3, robot, beacon_node]   # add new programs here too
+        env: [lab422, lab423, lab424, lab42ec3, robot]   # add new programs here too
     name: ${{ matrix.env }}
     steps:
       - uses: actions/checkout@v4
