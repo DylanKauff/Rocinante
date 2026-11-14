@@ -1,8 +1,9 @@
-// IR pan servo: swings the IR sensor left/right. Center angle = straight ahead, higher = more left.
+// IR pan servo (driven by the ItsyBitsy beacon node over I2C): swings the IR sensor left/right.
+// Center angle = straight ahead, higher = more left.
 // (If it's mirrored at lab, swap PULSE_MIN_US and PULSE_MAX_US in ir_pan.cpp.)
 #pragma once
 
-/// Set up the servo PWM and point straight ahead. Call once in setup().
+/// Start I2C and point the servo straight ahead. Call once in setup().
 void irPanSetup();
 
 /// Point the sensor at an angle, 0..irPanRange() degrees.

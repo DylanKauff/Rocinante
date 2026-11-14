@@ -1,7 +1,12 @@
-// IR pan servo: angle -> pulse width (us) -> PWM duty at 50 Hz.
+// IR pan servo: angle -> pulse width (us), sent over I2C to the ItsyBitsy beacon node,
+// which drives the servo. Servo settings live HERE so there's one place to tune them.
+// Old ESP32-only version: git checkout beacon-onboard -- src/sensors/ir_pan.cpp
 
 #include <Arduino.h>
+#include <Wire.h>
 #include "sensors/ir_pan.h"
+#include "comms/i2c_bus.h"
+#include "beacon_node/beacon_protocol.h"
 
 // ---- servo settings (change these for a different servo) ----
 
@@ -11,25 +16,14 @@ static const int SERVO_RANGE_DEG = 270;
 static const int PULSE_MIN_US    = 500;
 /// Pulse width (us) that means SERVO_RANGE_DEG. Tune at lab.
 static const int PULSE_MAX_US    = 2500;
-/// Servo signal pin.
-static const int PIN_SERVO       = 18;
-
-// ---- PWM settings ----
-
-/// Servos expect one pulse every 20 ms = 50 Hz.
-static const int SERVO_FREQ = 50;
-/// PWM resolution in bits (14 bits -> duty 0..16383).
-static const int SERVO_BITS = 14;
-/// Length of one PWM period in us (1,000,000 / SERVO_FREQ).
-static const int PERIOD_US  = 20000;
-/// Largest duty value (100% on) for SERVO_BITS.
-static const int MAX_DUTY   = 16383;
 
 /// Last angle commanded (degrees).
 static int currentAngle = SERVO_RANGE_DEG / 2;
+/// Last pulse sent to the node (us); -1 = nothing sent yet.
+static int lastSentUs = -1;
 
 void irPanSetup() {
-  ledcAttach(PIN_SERVO, SERVO_FREQ, SERVO_BITS);
+  i2cSetup();
   irPanSetAngle(irPanCenter());   // start pointing straight ahead
 }
 
@@ -40,10 +34,15 @@ void irPanSetAngle(int deg) {
   // angle -> pulse width
   int pulseUs = PULSE_MIN_US + (PULSE_MAX_US - PULSE_MIN_US) * deg / SERVO_RANGE_DEG;
 
-  // pulse width -> duty (fraction of the 20 ms period that's ON)
-  int duty = pulseUs * MAX_DUTY / PERIOD_US;
+  // only talk on the bus when the pulse actually changes
+  if (pulseUs == lastSentUs) return;
+  lastSentUs = pulseUs;
 
-  ledcWrite(PIN_SERVO, duty);
+  Wire.beginTransmission(BEACON_NODE_ADDR);
+  Wire.write(CMD_SERVO_US);
+  Wire.write(pulseUs & 0xFF);   // low byte
+  Wire.write(pulseUs >> 8);     // high byte
+  Wire.endTransmission();
 }
 
 int irPanAngle()  { return currentAngle; }

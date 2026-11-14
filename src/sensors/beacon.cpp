@@ -1,53 +1,39 @@
-// IR beacon detector: an interrupt timestamps each pulse; time between pulses -> 25 / 662 / 0 Hz.
+// IR beacon frequency, read over I2C from the ItsyBitsy beacon node (25 / 662 / 0 Hz).
+// The node does the measuring; this file just asks it every POLL_MS.
+// Old ESP32-only version: git checkout beacon-onboard -- src/sensors/beacon.cpp
 
 #include <Arduino.h>
+#include <Wire.h>
 #include "sensors/beacon.h"
+#include "comms/i2c_bus.h"
+#include "beacon_node/beacon_protocol.h"
+#include "debug_log.h"
 
-/// Pin wired to the IR circuit's output.
-static const int PIN_IR = 19;
-/// No pulse for this long (us) = beacon not visible.
-static const unsigned long TIMEOUT_US = 100000;
+/// How often to ask the beacon node, in ms (keeps the shared I2C bus light).
+static const unsigned long POLL_MS = 20;
 
-/// Time between the last two rising edges, in microseconds. Written by the interrupt.
-static volatile unsigned long period   = 0;
-/// micros() of the most recent rising edge. Written by the interrupt.
-static volatile unsigned long lastEdge = 0;
+/// millis() of the last time we asked.
+static unsigned long lastPoll = 0;
 /// Latest result: 25, 662, or 0.
 static int freq = 0;
 
-/// Interrupt: runs on every rising edge of the IR signal, records the period.
-static void IRAM_ATTR irISR() {
-  unsigned long now = micros();
-  period = now - lastEdge;
-  lastEdge = now;
-}
-
 void beaconSetup() {
-  pinMode(PIN_IR, INPUT);
-  attachInterrupt(digitalPinToInterrupt(PIN_IR), irISR, RISING);
+  i2cSetup();
 }
 
 void beaconUpdate() {
-  // copy the interrupt's values first so they can't change mid-calculation
-  unsigned long last = lastEdge;
-  unsigned long p = period;
+  if (millis() - lastPoll < POLL_MS) return;
+  lastPoll = millis();
 
-  // no pulse for a while -> beacon not visible
-  if (micros() - last > TIMEOUT_US) {
-    freq = 0;
-    return;
-  }
-
-  // period (us) -> frequency (Hz)
-  float f = 1 / (p / 1e6);
-
-  // classify with ranges (real signals are never exact)
-  if (f > 15 && f < 40) {
-    freq = 25;
-  } else if (f > 500 && f < 850) {
-    freq = 662;
+  // ask the node for its 2-byte answer
+  uint8_t n = Wire.requestFrom(BEACON_NODE_ADDR, BEACON_REPLY_LEN);
+  if (n == BEACON_REPLY_LEN) {
+    int lo = Wire.read();
+    int hi = Wire.read();
+    freq = lo | (hi << 8);
   } else {
-    freq = 0;   // unrecognized = noise
+    freq = 0;   // node not answering = treat as "no beacon"
+    LOG_EVERY(1000, "beacon node: no reply on I2C (check wiring/power)");
   }
 }
 

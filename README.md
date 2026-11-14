@@ -34,6 +34,7 @@ is built at a time.
 | 4.2.4 beacon detection | `lab424` | `src/lab424.cpp` |
 | 4.2 EC3 face the beacon | `lab42ec3` | `src/lab42ec3.cpp` |
 | Full robot | `robot` | `src/main.cpp` |
+| ItsyBitsy beacon node (2nd board) | `beacon_node` | `src/beacon_node/` |
 
 **Option A — buttons:** open `platformio.ini`, change this line to the program you want, save,
 then use **✓ / →** as usual:
@@ -91,7 +92,8 @@ src/
 ├── recitation11.ino  Top Hat reference code (never built)
 ├── drivetrain/       makes the wheels move
 ├── sensors/          reads the world
-├── comms/            talks to the outside world (phone, later the Top Hat)
+├── beacon_node/      ItsyBitsy 32u4 program (IR beacon + servo) — a separate board
+├── comms/            talks to the outside world (phone, I2C bus, later the Top Hat)
 ├── behaviors/        "do one task" algorithms + the autonomous match plan
 └── filters/          smoothing / cleaning sensor data (empty for now)
 ```
@@ -103,9 +105,11 @@ src/
 | `drivetrain/hbridge.*` | SN754410 H-bridge: power −1..1 → direction pins + PWM |
 | `drivetrain/encoder.*` | photointerrupter counts → wheel speed |
 | `drivetrain/pid.*` | generic PID controller |
-| `sensors/beacon.*` | 25 Hz vs 662 Hz IR beacon detection |
-| `sensors/ir_pan.*` | servo that pans the IR sensor left/right |
+| `sensors/beacon.*` | beacon frequency (25 / 662 / 0), read from the beacon node over I2C |
+| `sensors/ir_pan.*` | pan servo angle → pulse, sent to the beacon node over I2C |
 | `comms/web.*` | WiFi + control webpage |
+| `comms/i2c_bus.*` | starts the shared I2C bus (GPIO 21/22) once |
+| `beacon_node/beacon_protocol.h` | I2C address + message format, shared by both boards |
 | `behaviors/face_beacon.*` | find the beacon with the pan servo, turn the robot to face it |
 | `behaviors/autonomous.*` | autonomous match state machine (final project) |
 

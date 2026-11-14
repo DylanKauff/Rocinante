@@ -21,18 +21,18 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 
 | GPIO | Connects to | Notes |
 |---|---|---|
-| **21** | I2C **SDA** → Top Hat, TCA9548A | ESP32 default I2C |
-| **22** | I2C **SCL** → Top Hat, TCA9548A | ESP32 default I2C |
+| **21** | I2C **SDA** → Top Hat, TCA9548A, beacon node | ESP32 default I2C |
+| **22** | I2C **SCL** → Top Hat, TCA9548A, beacon node | ESP32 default I2C |
 | **25** | Left motor → SN754410 pin 2 (1A) | PWM |
 | **26** | Left motor → SN754410 pin 7 (2A) | PWM |
 | **32** | Right motor → SN754410 pin 10 (3A) | PWM |
 | **33** | Right motor → SN754410 pin 15 (4A) | PWM |
 | **34** | Left encoder (photointerrupter out) | interrupt, input only* |
 | **35** | Right encoder (photointerrupter out) | interrupt, input only* |
-| **19** | IR beacon circuit output | interrupt |
-| **18** | Pan servo signal | PWM |
 | **13** | Front bumper switches (to GND) | input with pull-up |
-| *spare* | 4, 14, 16, 17, 23, 27 | free for later (14 pulses briefly at boot) |
+| *spare* | 4, 14, 16, 17, 18, 19, 23, 27 | free for later (14 pulses briefly at boot) |
+
+The **IR beacon and pan servo** are on the ItsyBitsy beacon node (section 2), reached over I2C.
 
 \* 34/35 have no internal pull-up. If your photointerrupter output is open-collector, add a **10 kΩ resistor to 3.3 V**.
 
@@ -49,19 +49,45 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 | 4, 5, 12, 13 | GND |
 
 ### Power
-- **All grounds connected together** (ESP32, H-bridge, battery, servo, sensors, Top Hat). I2C won't work without a shared ground.
+- **All grounds connected together** (ESP32, ItsyBitsy, H-bridge, battery, servo, sensors, Top Hat). I2C won't work without a shared ground.
 - ToF sensors + multiplexer: **3.3 V** (3V3 pin).
 - Servo: **5 V** supply (5V pin or battery regulator), *not* 3.3 V (current spikes can reset the board).
 
 ---
 
-## 2. ToF distance sensors
+## 2. Beacon node: ItsyBitsy 32u4
+
+A second small board that does the timing-critical beacon work so the ESP32 doesn't have to:
+it **measures the IR beacon frequency** and **drives the pan servo**. The ESP32 talks to it over I2C
+(address **0x30**) — asks "what frequency?" and sends "move the servo".
+Program it with `pio run -e beacon_node -t upload` (code: `src/beacon_node/`).
+
+| ItsyBitsy pin | Connects to | Notes |
+|---|---|---|
+| **2 (SDA)** | ESP32 GPIO 21 | I2C data |
+| **3 (SCL)** | ESP32 GPIO 22 | I2C clock |
+| **7** | IR beacon circuit output | interrupt (INT6) |
+| **9** | Pan servo signal | servo power from 5 V, not the ItsyBitsy |
+| **G** | common ground | **must** share ground with the ESP32 |
+| **USB / BAT** | power | USB while testing; 5 V into **BAT** on the robot |
+
+> ⚠️ **Use the 3 V ItsyBitsy 32u4** (8 MHz) — it talks 3.3 V like the ESP32.
+> The **5 V** version needs a **level shifter** on SDA/SCL (e.g. [Adafruit BSS138, #757](https://www.adafruit.com/product/757))
+> and `board = itsybitsy32u4_5V` in `platformio.ini`; connecting it straight to the ESP32 can damage the ESP32.
+>
+> **I2C pull-ups:** the bus needs one pair of pull-up resistors to **3.3 V** (most breakouts, e.g. the TCA9548A, already have them).
+> If nothing on the bus has them, add 4.7 kΩ from SDA and SCL to 3.3 V. The beacon node turns its own internal pull-ups off.
+
+---
+
+## 3. ToF distance sensors
 
 Every VL53 sensor has the **same I2C address (0x29)**, so they go through a **TCA9548A multiplexer**:
 a small board on the same two I2C wires that connects one sensor at a time. **Uses zero extra GPIOs.**
 
 ```
 GPIO 21/22 (I2C) ─┬── Top Hat        (0x28)
+                  ├── Beacon node    (0x30)   ItsyBitsy 32u4: IR beacon + pan servo
                   └── TCA9548A       (0x70)
                         ├─ ch0 ── ToF FRONT-LOW   (~1" high)
                         ├─ ch1 ── ToF FRONT-HIGH  (~3.5" high)
@@ -92,12 +118,12 @@ Both see it → wall / obstacle / robot.
 
 ---
 
-## 3. Adding more sensors
+## 4. Adding more sensors
 
 | Adding… | Plugs into | Uses a GPIO? |
 |---|---|---|
 | Another ToF | next free multiplexer channel (ch4–ch7) | no |
 | Gyro / IMU (e.g. BNO085, BNO055) | I2C wires directly (GPIO 21/22), its own address | no |
 | Any other I2C sensor | I2C wires directly, or a mux channel if its address clashes | no |
-| A switch / digital sensor | a spare GPIO (4, 16, 17, 23, 27) | yes |
+| A switch / digital sensor | a spare GPIO (4, 16, 17, 18, 19, 23, 27) | yes |
 | An analog sensor | GPIO 32–39 only (ADC1 — the other ADC doesn't work while WiFi is on) | yes |
