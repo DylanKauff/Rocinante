@@ -6,7 +6,8 @@
 #include "drivetrain/pid.h"
 
 /// Speed both wheels try to hold, in counts/s. Pick a slow speed at lab.
-static const float TARGET_SPEED = 0;
+static const float TARGET_SPEED_PCT = 0.5;
+static const float TARGET_SPEED     = TARGET_SPEED_PCT * 2700;  // 2700 is max speed on 12V (black motors)
 /// Time between control steps in ms.
 static const unsigned long CONTROL_MS = 20;
 

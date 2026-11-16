@@ -15,9 +15,9 @@ static const char* SSID = "Rocinante";
 static const char* PASS = "changeme123";
 
 /// Wheel speed (counts/s) for ▲/▼ (W/S) held, or speed slider at 100%. Set at lab.
-static const float MAX_SPEED = 0;
+static const float MAX_SPEED = 1350;
 /// Turn rate (counts/s) for ◀/▶ (A/D) held, or turn slider at 100%. Set at lab.
-static const float MAX_TURN  = 0;
+static const float MAX_TURN = 1350;
 /// No command for this long (ms) = connection lost -> stop.
 static const unsigned long TIMEOUT_MS = 1000;
 
@@ -211,7 +211,7 @@ static void handleBeacon() {
 
 void webSetup() {
   // 1. create the "Rocinante" WiFi network
-  WiFi.softAP(SSID, PASS);
+  WiFi.softAP(SSID);
 
   // 2. connect each URL path to its handler function
   server.on("/",       handleRoot);

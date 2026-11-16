@@ -4,9 +4,9 @@
 #include "drivetrain/pid.h"
 
 /// Proportional gain: reacts to the error right now.
-static const float KP = 0.0;
+static const float KP = 0.002;
 /// Integral gain: reacts to error that builds up over time.
-static const float KI = 0.0;
+static const float KI = 0.000001;
 /// Derivative gain: reacts to how fast the error changes (usually 0 for wheel speed).
 static const float KD = 0.0;
 
