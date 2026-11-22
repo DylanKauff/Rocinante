@@ -6,7 +6,7 @@
 #include "drivetrain/pid.h"
 
 /// Speed both wheels try to hold, in counts/s. Pick a slow speed at lab.
-static const float TARGET_SPEED = 0;
+static const float TARGET_SPEED = 10000;
 /// Time between control steps in ms.
 static const unsigned long CONTROL_MS = 20;
 

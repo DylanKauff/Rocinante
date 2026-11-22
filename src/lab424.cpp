@@ -10,18 +10,19 @@ static unsigned long lastPrint = 0;
 
 void setup() {
   Serial.begin(115200);
-  diffDriveSetup();   // the web page drives through diff_drive, so set it up
-  webSetup();
+  // diffDriveSetup();   // the web page drives through diff_drive, so set it up
+  // webSetup();
   beaconSetup();
 }
 
 void loop() {
-  webUpdate();
+  // webUpdate();
   beaconUpdate();
-  diffDriveUpdate();
+  // diffDriveUpdate();
 
   if (millis() - lastPrint >= 250) {   // print 4x per second
     lastPrint = millis();
-    Serial.printf("beacon: %d Hz\n", beaconFrequency());
+    // pin = raw level on the IR pin (GPIO 19) right now: should flicker 0/1 when the beacon is seen
+    Serial.printf("beacon: %d Hz | pin %d\n", beaconFrequency(), digitalRead(19));
   }
 }
