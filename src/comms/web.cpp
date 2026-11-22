@@ -8,6 +8,7 @@
 #include "drivetrain/diff_drive.h"
 #include "behaviors/autonomous.h"
 #include "sensors/beacon.h"
+#include "comms/tophat.h"
 
 /// WiFi network name the robot creates.
 static const char* SSID = "Rocinante";
@@ -169,11 +170,13 @@ setMode(saved);
 
 /// "/" -> send the control page.
 static void handleRoot() {
+  tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
   server.send(200, "text/html", PAGE);
 }
 
 /// "/cmd?v=..&w=.." -> drive (v, w in % -100..100); replies with the beacon frequency.
 static void handleCmd() {
+  tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
   // 1. read the two numbers out of the URL (they arrive as text, so convert to float)
   float v = server.arg("v").toFloat();   // speed %: +100 forward, -100 back, 0 stop
   float w = server.arg("w").toFloat();   // turn %: +100 left, -100 right, 0 straight
@@ -194,18 +197,21 @@ static void handleCmd() {
 
 /// "/auto" -> start autonomous mode.
 static void handleAuto() {
+  tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
   autonomousStart();
   server.send(200, "text/plain", "ok");
 }
 
 /// "/manual" -> stop autonomous mode.
 static void handleManual() {
+  tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
   autonomousStop();
   server.send(200, "text/plain", "ok");
 }
 
 /// "/beacon" -> reply with the beacon frequency.
 static void handleBeacon() {
+  tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
   server.send(200, "text/plain", String(beaconFrequency()));
 }
 

@@ -88,10 +88,9 @@ VS Code formats the lines you change on save, using `.clang-format`. Files also 
 src/
 ├── main.cpp          full robot program
 ├── lab42*.cpp        lab demo programs (table above)
-├── recitation11.ino  Top Hat reference code (never built)
 ├── drivetrain/       makes the wheels move
 ├── sensors/          reads the world
-├── comms/            talks to the outside world (phone, later the Top Hat)
+├── comms/            talks to the outside world (phone, Top Hat)
 ├── behaviors/        "do one task" algorithms + the autonomous match plan
 └── filters/          smoothing / cleaning sensor data (empty for now)
 ```
@@ -106,6 +105,7 @@ src/
 | `sensors/beacon.*` | 25 Hz vs 662 Hz IR beacon detection |
 | `sensors/ir_pan.*` | servo that pans the IR sensor left/right |
 | `comms/web.*` | WiFi + control webpage |
+| `comms/tophat.*` | Top Hat over I2C: report WiFi packets, read health (dead = stop) |
 | `behaviors/face_beacon.*` | find the beacon with the pan servo, turn the robot to face it |
 | `behaviors/autonomous.*` | autonomous match state machine (final project) |
 
