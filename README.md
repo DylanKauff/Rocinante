@@ -103,10 +103,12 @@ src/
 | `drivetrain/encoder.*` | photointerrupter counts → wheel speed |
 | `drivetrain/pid.*` | generic PID controller |
 | `sensors/beacon.*` | 25 Hz vs 662 Hz IR beacon detection |
+| `sensors/vive.*` | Vive position (x, y): filtered wrapper around the course's `vive510.*` |
 | `sensors/ir_pan.*` | servo that pans the IR sensor left/right |
 | `comms/web.*` | WiFi + control webpage |
 | `comms/tophat.*` | Top Hat over I2C: report WiFi packets, read health (dead = stop) |
 | `behaviors/face_beacon.*` | find the beacon with the pan servo, turn the robot to face it |
+| `behaviors/ir_sweep.*` | IR servo swings back and forth nonstop (on/off from the web page) |
 | `behaviors/autonomous.*` | autonomous match state machine (final project) |
 
 **Conventions**

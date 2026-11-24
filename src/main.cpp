@@ -1,11 +1,15 @@
-// Full robot program: web or autonomous commands -> diff drive -> PID -> motors.
+// Full robot program: web commands -> diff drive -> PID -> motors, plus Top Hat, Vive, and IR sweep.
+// (Autonomous is commented out for now: manual driving only.)
 
 #include <Arduino.h>
 #include "drivetrain/diff_drive.h"
 #include "comms/web.h"
 #include "comms/tophat.h"
-#include "behaviors/autonomous.h"
+// #include "behaviors/autonomous.h"   // autonomous off for now
+#include "behaviors/ir_sweep.h"
 #include "sensors/beacon.h"
+#include "sensors/vive.h"
+#include "sensors/ir_pan.h"
 
 void setup() {
   Serial.begin(115200);
@@ -13,17 +17,21 @@ void setup() {
   webSetup();
   tophatSetup();
   beaconSetup();
+  viveSetup();
+  irPanSetup();
 }
 
 void loop() {
   webUpdate();                                  // manual commands -> diffDriveSet()
-  if (autonomousRunning()) autonomousUpdate();  // autonomous commands -> diffDriveSet()
+  // if (autonomousRunning()) autonomousUpdate();  // autonomous off for now
   beaconUpdate();                               // classify IR frequency
+  viveUpdate();                                 // position on the field
+  irSweepUpdate();                              // IR servo swings back and forth (if on)
   tophatUpdate();                               // 2 Hz: report packets, read health
 
-  // dead (health 0) -> not allowed to move: cancel autonomous + override any command above
+  // dead (health 0) -> not allowed to move: override any command above
   if (!tophatAlive()) {
-    if (autonomousRunning()) autonomousStop();
+    // if (autonomousRunning()) autonomousStop();   // autonomous off for now
     diffDriveStop();
   }
 

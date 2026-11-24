@@ -1,14 +1,18 @@
 // Web control: ESP32 makes its own WiFi (AP mode) and serves a page; URLs below drive the robot.
-//   /  page    /cmd?v=..&w=..  drive (% speed, % turn)    /auto  /manual  mode    /beacon  frequency
+//   /  page    /cmd?v=..&w=..  drive (% speed, % turn)    /beacon  frequency
+//   /servo?on=1|0  IR sweep on/off    /status  "beacon,health,x,y,servo" for the page readout
+//   (autonomous /auto /manual commented out for now)
 
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include "comms/web.h"
 #include "drivetrain/diff_drive.h"
-#include "behaviors/autonomous.h"
+// #include "behaviors/autonomous.h"   // autonomous off for now
+#include "behaviors/ir_sweep.h"
 #include "sensors/beacon.h"
 #include "comms/tophat.h"
+#include "sensors/vive.h"
 
 /// WiFi network name the robot creates.
 static const char* SSID = "Rocinante";
@@ -26,6 +30,11 @@ static const unsigned long TIMEOUT_MS = 1000;
 static WebServer server(80);
 /// millis() of the last drive command (for the safety stop).
 static unsigned long lastCmdTime = 0;
+
+/// Robot status as text for the page: "beacon,health,x,y,servo" (x = y = 0 -> no Vive fix; servo 1 = sweeping).
+static String statusText() {
+  return String(beaconFrequency()) + "," + String(tophatHealth()) + "," + String(viveX()) + "," + String(viveY()) + "," + String(irSweepEnabled() ? 1 : 0);
+}
 
 /// The control page (HTML + JavaScript) sent to the phone. No need to edit.
 static const char PAGE[] = R"rawliteral(
@@ -50,9 +59,11 @@ static const char PAGE[] = R"rawliteral(
   input[type=range]{width:100%;height:40px}
   #stop{width:100%;font-size:24px;padding:14px;border:0;border-radius:8px;margin:4px 0 20px;background:#c62828;color:#fff}
   .half{display:flex;gap:8px}
-  .half button,#readBeacon{flex:1;font-size:18px;padding:14px;border:0;border-radius:8px;background:#444;color:#eee}
-  #readBeacon{width:100%;margin-top:8px}
-  #beacon{font-size:22px}
+  .half button,#readBeacon,#servo{flex:1;font-size:18px;padding:14px;border:0;border-radius:8px;background:#444;color:#eee}
+  #readBeacon,#servo{width:100%;margin-top:8px}
+  #servo.on{background:#2e7d32}
+  #beacon,#health,#pos{font-size:22px}
+  .dead{color:#ef5350}
 </style></head><body>
 <h2>Rocinante</h2>
 <div id="status">connecting...</div>
@@ -78,10 +89,17 @@ static const char PAGE[] = R"rawliteral(
   <button id="stop">STOP</button>
 </div>
 
+<!-- autonomous off for now
 <div class="half"><button id="auto">Auto</button><button id="manual">Manual</button></div>
+-->
+
+<div class="row">Health: <span id="health">--</span></div>
+<div class="row">Position: <span id="pos">--</span></div>
 
 <div class="row">Beacon: <span id="beacon">--</span> Hz
   <button id="readBeacon">Read beacon</button></div>
+
+<div class="row"><button id="servo">IR sweep: --</button></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -91,11 +109,26 @@ let v = 0, w = 0, lastSent = '', lastSendTime = 0;
 
 function showBeacon(t){ $('beacon').textContent = (t.trim() === '0') ? 'none' : t.trim(); }
 
+// show the sweep switch state (tap = flip it)
+let servoOn = true;
+function showServo(on){ servoOn = on; $('servo').textContent = 'IR sweep: ' + (on ? 'ON' : 'OFF'); $('servo').classList.toggle('on', on); }
+
+// reply from /cmd or /status: "beacon,health,x,y,servo"
+function showStatus(t){
+  const [b, h, x, y, s] = t.trim().split(',');
+  if (s !== undefined) showServo(s === '1');
+  showBeacon(b);
+  $('health').textContent = (h === '0') ? '0  DEAD' : h;
+  $('health').classList.toggle('dead', h === '0');
+  $('pos').textContent = (x === '0' && y === '0') ? 'no Vive signal' : '(' + x + ', ' + y + ')';
+  $('status').textContent = 'connected';
+}
+
 function send(force){
   const q = '/cmd?v=' + v + '&w=' + w;
   if (q === lastSent && !force) return;
   lastSent = q; lastSendTime = Date.now();
-  fetch(q).then(r => r.text()).then(t => { showBeacon(t); $('status').textContent = 'connected'; })
+  fetch(q).then(r => r.text()).then(showStatus)
           .catch(() => { $('status').textContent = 'NO CONNECTION'; });
 }
 
@@ -104,6 +137,14 @@ setInterval(() => {
   if ((v !== 0 || w !== 0) && Date.now() - lastSendTime > 300) send(true);
   else send(false);
 }, 100);
+
+// idle (nothing sent for 1 s)? ask for status once a second so health + position stay fresh
+setInterval(() => {
+  if (Date.now() - lastSendTime < 1000) return;
+  lastSendTime = Date.now();
+  fetch('/status').then(r => r.text()).then(showStatus)
+    .catch(() => { $('status').textContent = 'NO CONNECTION'; });
+}, 1000);
 
 // stop everything and reset both control sets
 function stopAll(){
@@ -154,8 +195,10 @@ $('w').oninput = e => { w = +e.target.value; $('wLabel').textContent = w + '%'; 
 $('w').onchange = () => { w = 0; $('w').value = 0; $('wLabel').textContent = '0%'; };
 $('stop').onclick = stopAll;
 
-$('auto').onclick   = () => fetch('/auto');
-$('manual').onclick = () => fetch('/manual');
+// autonomous off for now
+// $('auto').onclick   = () => fetch('/auto');
+// $('manual').onclick = () => fetch('/manual');
+$('servo').onclick = () => fetch('/servo?on=' + (servoOn ? 0 : 1)).then(r => r.text()).then(t => showServo(t.trim() === '1'));
 $('readBeacon').onclick = () => fetch('/beacon').then(r => r.text()).then(showBeacon);
 
 let saved = 'buttons';
@@ -174,7 +217,7 @@ static void handleRoot() {
   server.send(200, "text/html", PAGE);
 }
 
-/// "/cmd?v=..&w=.." -> drive (v, w in % -100..100); replies with the beacon frequency.
+/// "/cmd?v=..&w=.." -> drive (v, w in % -100..100); replies with statusText().
 static void handleCmd() {
   tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
   // 1. read the two numbers out of the URL (they arrive as text, so convert to float)
@@ -191,28 +234,42 @@ static void handleCmd() {
   // 4. remember WHEN this command came in (for the safety stop in step 6)
   lastCmdTime = millis();
 
-  // 5. reply with the beacon frequency (the page shows it)
-  server.send(200, "text/plain", String(beaconFrequency()));
+  // 5. reply with beacon, health, and position (the page shows them)
+  server.send(200, "text/plain", statusText());
 }
 
-/// "/auto" -> start autonomous mode.
-static void handleAuto() {
-  tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
-  autonomousStart();
-  server.send(200, "text/plain", "ok");
-}
+// autonomous off for now
+// /// "/auto" -> start autonomous mode.
+// static void handleAuto() {
+//   tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
+//   autonomousStart();
+//   server.send(200, "text/plain", "ok");
+// }
+//
+// /// "/manual" -> stop autonomous mode.
+// static void handleManual() {
+//   tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
+//   autonomousStop();
+//   server.send(200, "text/plain", "ok");
+// }
 
-/// "/manual" -> stop autonomous mode.
-static void handleManual() {
+/// "/servo?on=1|0" -> IR sweep on/off; replies 1 or 0 (the new state).
+static void handleServo() {
   tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
-  autonomousStop();
-  server.send(200, "text/plain", "ok");
+  irSweepSetEnabled(server.arg("on") == "1");
+  server.send(200, "text/plain", irSweepEnabled() ? "1" : "0");
 }
 
 /// "/beacon" -> reply with the beacon frequency.
 static void handleBeacon() {
   tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
   server.send(200, "text/plain", String(beaconFrequency()));
+}
+
+/// "/status" -> reply with statusText() (the page asks once a second when idle).
+static void handleStatus() {
+  tophatCountPacket();   // every request = 1 WiFi packet for the Top Hat
+  server.send(200, "text/plain", statusText());
 }
 
 void webSetup() {
@@ -222,9 +279,11 @@ void webSetup() {
   // 2. connect each URL path to its handler function
   server.on("/",       handleRoot);
   server.on("/cmd",    handleCmd);
-  server.on("/auto",   handleAuto);
-  server.on("/manual", handleManual);
+  // server.on("/auto",   handleAuto);     // autonomous off for now
+  // server.on("/manual", handleManual);
+  server.on("/servo",  handleServo);
   server.on("/beacon", handleBeacon);
+  server.on("/status", handleStatus);
 
   // 3. start listening for requests
   server.begin();

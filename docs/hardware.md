@@ -32,7 +32,8 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 | **19** | IR beacon circuit output | interrupt |
 | **18** | Pan servo signal | PWM |
 | **13** | Front bumper switches (to GND) | input with pull-up |
-| *spare* | 4, 14, 16, 17, 23, 27 | free for later (14 pulses briefly at boot) |
+| **23** | Vive photodiode circuit output | interrupt |
+| *spare* | 4, 14, 16, 17, 27 | free for later (14 pulses briefly at boot) |
 
 \* 34/35 have no internal pull-up. If your photointerrupter output is open-collector, add a **10 kΩ resistor to 3.3 V**.
 
@@ -99,5 +100,5 @@ Both see it → wall / obstacle / robot.
 | Another ToF | next free multiplexer channel (ch4–ch7) | no |
 | Gyro / IMU (e.g. BNO085, BNO055) | I2C wires directly (GPIO 21/22), its own address | no |
 | Any other I2C sensor | I2C wires directly, or a mux channel if its address clashes | no |
-| A switch / digital sensor | a spare GPIO (4, 16, 17, 23, 27) | yes |
+| A switch / digital sensor | a spare GPIO (4, 16, 17, 27) | yes |
 | An analog sensor | GPIO 32–39 only (ADC1 — the other ADC doesn't work while WiFi is on) | yes |
