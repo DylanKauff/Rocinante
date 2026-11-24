@@ -1,4 +1,4 @@
-// Lab 4.2.4 demo: detect the beacon (25 / 662 Hz); shown on Serial and the web page.
+// Detect the beacon (25 / 662 Hz); shown on Serial and the web page.
 
 #include <Arduino.h>
 #include "sensors/beacon.h"
@@ -10,7 +10,7 @@ static unsigned long lastPrint = 0;
 
 void setup() {
   Serial.begin(115200);
-  diffDriveSetup();   // the web page drives through diff_drive, so set it up
+  diffDriveSetup();
   webSetup();
   beaconSetup();
 }

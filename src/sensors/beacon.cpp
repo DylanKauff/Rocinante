@@ -4,7 +4,7 @@
 #include "sensors/beacon.h"
 
 /// Pin wired to the IR circuit's output.
-static const int PIN_IR = 19;
+static const int PIN_IR = 4;
 /// No pulse for this long (us) = beacon not visible.
 static const unsigned long TIMEOUT_US = 100000;
 
@@ -42,9 +42,9 @@ void beaconUpdate() {
   float f = 1 / (p / 1e6);
 
   // classify with ranges (real signals are never exact)
-  if (f > 15 && f < 40) {
+  if (f > 20 && f < 30) {
     freq = 25;
-  } else if (f > 500 && f < 850) {
+  } else if (f > 600 && f < 700) {
     freq = 662;
   } else {
     freq = 0;   // unrecognized = noise

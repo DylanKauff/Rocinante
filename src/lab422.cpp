@@ -33,8 +33,10 @@ void loop() {
       float power = pidUpdate(w, TARGET_SPEED, speed, dt);
       hbridgeSet(w, power);
 
-      Serial.printf("wheel %d  target %.0f  speed %.0f  power %.2f\n",
-                    i, TARGET_SPEED, speed, power);
+      if (i == 0) {
+        Serial.printf("wheel %d  target %.0f  speed %.0f  power %.2f\n",
+                      i, TARGET_SPEED, speed, power);
+      }
     }
   }
 }
