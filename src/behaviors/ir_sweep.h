@@ -1,7 +1,10 @@
-// IR sweep: the pan servo swings back and forth nonstop so the beacon sensor keeps scanning.
+// IR sweep: the pan servo swings back and forth over 180 degrees (centered) so the beacon sensor keeps scanning.
 #pragma once
 
-/// Turn sweeping on (true) or off (false). Off = servo returns to straight ahead. Starts ON.
+/// Point the servo at the left end of the sweep. Call once in setup(), after irPanSetup().
+void irSweepSetup();
+
+/// Turn sweeping on (true) or off (false). Off = servo returns to straight ahead. Starts OFF.
 void irSweepSetEnabled(bool on);
 
 /// true while the servo is sweeping.

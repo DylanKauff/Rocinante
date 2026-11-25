@@ -16,8 +16,6 @@
 
 /// WiFi network name the robot creates.
 static const char* SSID = "Rocinante";
-/// WiFi password (8+ characters).
-static const char* PASS = "changeme123";
 
 /// Wheel speed (counts/s) for ▲/▼ (W/S) held, or speed slider at 100%. Set at lab.
 static const float MAX_SPEED = 0;
@@ -110,7 +108,7 @@ let v = 0, w = 0, lastSent = '', lastSendTime = 0;
 function showBeacon(t){ $('beacon').textContent = (t.trim() === '0') ? 'none' : t.trim(); }
 
 // show the sweep switch state (tap = flip it)
-let servoOn = true;
+let servoOn = false;
 function showServo(on){ servoOn = on; $('servo').textContent = 'IR sweep: ' + (on ? 'ON' : 'OFF'); $('servo').classList.toggle('on', on); }
 
 // reply from /cmd or /status: "beacon,health,x,y,servo"
@@ -273,7 +271,7 @@ static void handleStatus() {
 
 void webSetup() {
   // 1. create the "Rocinante" WiFi network
-  WiFi.softAP(SSID, PASS);
+  WiFi.softAP(SSID);   // open network: no password
 
   // 2. connect each URL path to its handler function
   server.on("/",       handleRoot);

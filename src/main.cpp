@@ -20,6 +20,7 @@ void setup() {
   beaconSetup();
   viveSetup();
   irPanSetup();
+  irSweepSetup();   // servo starts all the way left
 }
 
 void loop() {
@@ -27,7 +28,7 @@ void loop() {
   //  if (autonomousRunning()) autonomousUpdate();  // autonomous off for now
   beaconUpdate();                               // classify IR frequency
   viveUpdate();                                 // position on the field
-  // irSweepUpdate();                              // IR servo swings back and forth (if on)
+  irSweepUpdate();                              // IR servo swings 180 deg back and forth (only while the web button is ON)
   tophatUpdate();                               // 2 Hz: report packets, read health
 
   // dead (health 0) -> not allowed to move: override any command above
