@@ -18,9 +18,9 @@
 static const char* SSID = "Rocinante";
 
 /// Wheel speed (counts/s) for ▲/▼ (W/S) held, or speed slider at 100%. Set at lab.
-static const float MAX_SPEED = 0;
+static const float MAX_SPEED = 1350;
 /// Turn rate (counts/s) for ◀/▶ (A/D) held, or turn slider at 100%. Set at lab.
-static const float MAX_TURN  = 0;
+static const float MAX_TURN  = 1350;
 /// Web server listening on port 80 (normal http).
 static WebServer server(80);
 

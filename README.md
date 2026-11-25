@@ -20,45 +20,13 @@ ESP32-WROOM-32E + PlatformIO (Arduino framework). Wiring: [docs/hardware.md](doc
 1. Plug in the ESP32 (the port is found automatically).
 2. Bottom toolbar: **✓** build → **→** upload → **🔌** serial monitor.
 
-Several boards plugged in? Add `upload_port = COM5` (your port, from Device Manager → *Ports*) under `[env]` in `platformio.ini`.
-
-## Choosing which program to run (lab demos)
-The repo holds several programs. Each one is a file with its own `setup()`/`loop()`;
-they all share the modules in `drivetrain/`, `behaviors/`, etc. Only **one** program
-is built at a time.
-
-| Demo | Program name | File |
-|---|---|---|
-| 4.2.2 wheel speed control | `lab422` | `src/lab422.cpp` |
-| 4.2.3 WiFi driving | `lab423` | `src/lab423.cpp` |
-| 4.2.4 beacon detection | `lab424` | `src/lab424.cpp` |
-| 4.2 EC3 face the beacon | `lab42ec3` | `src/lab42ec3.cpp` |
-| Full robot | `robot` | `src/main.cpp` |
-
-**Option A — buttons:** open `platformio.ini`, change this line to the program you want, save,
-then use **✓ / →** as usual:
-```ini
-[platformio]
-default_envs = lab423
-```
-
-**Option B — terminal** (no file edits):
-```
-pio run -e lab423 -t upload
-```
-
-**Adding a new program:** create `src/lab<name>.cpp` (**name must start with `lab`**) with `setup()`/`loop()`, then add to `platformio.ini`:
-```ini
-[env:lab<name>]
-build_src_filter = ${env.build_src_filter} +<lab<name>.cpp>
-```
+Several boards plugged in? Add `upload_port = COM5` (your port, from Device Manager → *Ports*) under `[env:robot]` in `platformio.ini`.
 
 ## Compiling from the terminal
 Open a PlatformIO terminal (VS Code bottom toolbar → terminal icon, or Ctrl+Shift+P → *PlatformIO: New Terminal*), then:
 ```
-pio run                     # compile the default program
-pio run -e lab424           # compile a specific program
-pio run -e lab424 -t upload # compile + flash a specific program
+pio run                      # compile
+pio run -t upload -t monitor # compile + flash + serial monitor
 pio device monitor          # serial output (Ctrl+C to quit)
 pio run -t clean            # delete build files if something gets weird
 ```
@@ -70,15 +38,13 @@ Use `LOG` instead of `Serial.printf` for debug output — it can be switched off
 LOG("speed %.1f", speed);               // prints one line (newline added for you)
 LOG_EVERY(200, "angle %d", a);          // at most once every 200 ms — safe inside fast loops
 ```
-Turn it **on** for a program in `platformio.ini` (off by default → the prints vanish, zero cost):
+Turn it **on** in `platformio.ini` (off by default → the prints vanish, zero cost):
 ```ini
-[env:lab423]
-build_flags = ${env.build_flags} -D DEBUG
+build_flags = -I src -D DEBUG
 ```
 
 ## Build check (GitHub)
-Every push builds all programs on GitHub: ✅ / ❌ shows next to each commit and on the badge at the top.
-Adding a new program? Also add its name to the list in `.github/workflows/build.yml`.
+Every push builds the robot program on GitHub: ✅ / ❌ shows next to each commit and on the badge at the top.
 
 ## Code style
 VS Code formats the lines you change on save, using `.clang-format`. Files also auto-save.
@@ -87,17 +53,15 @@ VS Code formats the lines you change on save, using `.clang-format`. Files also 
 ```
 src/
 ├── main.cpp          full robot program
-├── lab42*.cpp        lab demo programs (table above)
 ├── drivetrain/       makes the wheels move
 ├── sensors/          reads the world
 ├── comms/            talks to the outside world (phone, Top Hat)
-├── behaviors/        "do one task" algorithms + the autonomous match plan
-└── filters/          smoothing / cleaning sensor data (empty for now)
+└── behaviors/        "do one task" algorithms + the autonomous match plan
 ```
 
 | Path | Job |
 |---|---|
-| `debug_log.h` | `LOG` / `LOG_EVERY` debug prints, on/off per program |
+| `debug_log.h` | `LOG` / `LOG_EVERY` debug prints, on/off with `-D DEBUG` |
 | `drivetrain/diff_drive.*` | only path to the wheels: (speed, turn) → left/right targets → PID |
 | `drivetrain/hbridge.*` | SN754410 H-bridge: power −1..1 → direction pins + PWM |
 | `drivetrain/encoder.*` | photointerrupter counts → wheel speed |
