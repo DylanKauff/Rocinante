@@ -2,7 +2,7 @@
 #pragma once
 #include <Arduino.h>
 
-/// Start I2C on the Top Hat pins (GPIO 21/22). Call once in setup().
+/// Start I2C on the Top Hat pins (SDA = GPIO 27, SCL = GPIO 14). Call once in setup().
 void tophatSetup();
 
 /// Count one WiFi packet. Call from every web request handler.

@@ -21,8 +21,8 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 
 | GPIO | Connects to | Notes |
 |---|---|---|
-| **21** | I2C **SDA** → Top Hat, TCA9548A | ESP32 default I2C |
-| **22** | I2C **SCL** → Top Hat, TCA9548A | ESP32 default I2C |
+| **27** | I2C **SDA** → Top Hat, TCA9548A | |
+| **14** | I2C **SCL** → Top Hat, TCA9548A | pulses briefly at boot (harmless for I2C) |
 | **25** | Left motor → SN754410 pin 2 (1A) | PWM |
 | **26** | Left motor → SN754410 pin 7 (2A) | PWM |
 | **32** | Right motor → SN754410 pin 10 (3A) | PWM |
@@ -33,7 +33,7 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 | **18** | Pan servo signal | PWM |
 | **13** | Front bumper switches (to GND) | input with pull-up |
 | **23** | Vive photodiode circuit output | interrupt |
-| *spare* | 4, 14, 16, 17, 27 | free for later (14 pulses briefly at boot) |
+| *spare* | 4, 16, 17, 21, 22 | free for later (14 pulses briefly at boot) |
 
 \* 34/35 have no internal pull-up. If your photointerrupter output is open-collector, add a **10 kΩ resistor to 3.3 V**.
 
@@ -62,7 +62,7 @@ Every VL53 sensor has the **same I2C address (0x29)**, so they go through a **TC
 a small board on the same two I2C wires that connects one sensor at a time. **Uses zero extra GPIOs.**
 
 ```
-GPIO 21/22 (I2C) ─┬── Top Hat        (0x28)
+GPIO 27/14 (I2C) ─┬── Top Hat        (0x28)
                   └── TCA9548A       (0x70)
                         ├─ ch0 ── ToF FRONT-LOW   (~1" high)
                         ├─ ch1 ── ToF FRONT-HIGH  (~3.5" high)
@@ -98,7 +98,7 @@ Both see it → wall / obstacle / robot.
 | Adding… | Plugs into | Uses a GPIO? |
 |---|---|---|
 | Another ToF | next free multiplexer channel (ch4–ch7) | no |
-| Gyro / IMU (e.g. BNO085, BNO055) | I2C wires directly (GPIO 21/22), its own address | no |
+| Gyro / IMU (e.g. BNO085, BNO055) | I2C wires directly (GPIO 27/14), its own address | no |
 | Any other I2C sensor | I2C wires directly, or a mux channel if its address clashes | no |
-| A switch / digital sensor | a spare GPIO (4, 16, 17, 27) | yes |
+| A switch / digital sensor | a spare GPIO (4, 16, 17, 21, 22) | yes |
 | An analog sensor | GPIO 32–39 only (ADC1 — the other ADC doesn't work while WiFi is on) | yes |

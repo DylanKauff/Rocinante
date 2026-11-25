@@ -21,13 +21,8 @@ static const char* SSID = "Rocinante";
 static const float MAX_SPEED = 0;
 /// Turn rate (counts/s) for ◀/▶ (A/D) held, or turn slider at 100%. Set at lab.
 static const float MAX_TURN  = 0;
-/// No command for this long (ms) = connection lost -> stop.
-static const unsigned long TIMEOUT_MS = 1000;
-
 /// Web server listening on port 80 (normal http).
 static WebServer server(80);
-/// millis() of the last drive command (for the safety stop).
-static unsigned long lastCmdTime = 0;
 
 /// Robot status as text for the page: "beacon,health,x,y,servo" (x = y = 0 -> no Vive fix; servo 1 = sweeping).
 static String statusText() {
@@ -130,12 +125,13 @@ function send(force){
           .catch(() => { $('status').textContent = 'NO CONNECTION'; });
 }
 
-// talk to the robot ONLY when something changes on the page.
-// exception: while moving, repeat the command every 500 ms so the robot's 1 s safety stop doesn't trigger.
-setInterval(() => {
-  if ((v !== 0 || w !== 0) && Date.now() - lastSendTime > 500) send(true);
-  else send(false);
-}, 100);
+// talk to the robot ONLY when something changes (1 packet = 1 stamina):
+// press = 1 packet, hold = nothing more, release = 1 packet (stop). Sliders: at most 10 sends/s while dragging.
+setInterval(() => send(false), 100);
+
+// safety: the robot keeps doing the last command, so stop it if you leave the page or lock the phone
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopAll(); });
+window.addEventListener('pagehide', stopAll);
 
 // health / position / beacon: shown from every command reply, or tap Refresh (no automatic polling)
 function refresh(){
@@ -228,10 +224,8 @@ static void handleCmd() {
   // 3. drive!
   diffDriveSet(speed, turn);
 
-  // 4. remember WHEN this command came in (for the safety stop in step 6)
-  lastCmdTime = millis();
 
-  // 5. reply with beacon, health, and position (the page shows them)
+  // 4. reply with beacon, health, and position (the page shows them)
   server.send(200, "text/plain", statusText());
 }
 
@@ -299,10 +293,5 @@ void webUpdate() {
   if (millis() - lastCheck >= 10) {
     lastCheck = millis();
     server.handleClient();
-  }
-
-  // safety: no command for too long? stop.
-  if (millis() - lastCmdTime >= TIMEOUT_MS) {
-    diffDriveStop();
   }
 }

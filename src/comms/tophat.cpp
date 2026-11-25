@@ -6,9 +6,9 @@
 #include "debug_log.h"
 
 /// I2C data pin (ESP32 default).
-static const int PIN_SDA = 21;
+static const int PIN_SDA = 27;
 /// I2C clock pin (ESP32 default).
-static const int PIN_SCL = 22;
+static const int PIN_SCL = 14;
 /// I2C speed (Hz). The Top Hat wants it slow.
 static const uint32_t I2C_FREQ = 40000;
 /// Every Top Hat answers at this address.
