@@ -97,7 +97,7 @@ static const char PAGE[] = R"rawliteral(
 <div class="row">Position: <span id="pos">--</span></div>
 
 <div class="row">Beacon: <span id="beacon">--</span> Hz
-  <button id="readBeacon">Read beacon</button></div>
+  <button id="readBeacon">Refresh</button></div>
 
 <div class="row"><button id="servo">IR sweep: --</button></div>
 
@@ -132,19 +132,18 @@ function send(force){
           .catch(() => { $('status').textContent = 'NO CONNECTION'; });
 }
 
-// at most 10 sends/s, only on change; keep-alive every 300 ms while moving
+// talk to the robot ONLY when something changes on the page.
+// exception: while moving, repeat the command every 500 ms so the robot's 1 s safety stop doesn't trigger.
 setInterval(() => {
-  if ((v !== 0 || w !== 0) && Date.now() - lastSendTime > 300) send(true);
+  if ((v !== 0 || w !== 0) && Date.now() - lastSendTime > 500) send(true);
   else send(false);
 }, 100);
 
-// idle (nothing sent for 1 s)? ask for status once a second so health + position stay fresh
-setInterval(() => {
-  if (Date.now() - lastSendTime < 1000) return;
-  lastSendTime = Date.now();
+// health / position / beacon: shown from every command reply, or tap Refresh (no automatic polling)
+function refresh(){
   fetch('/status').then(r => r.text()).then(showStatus)
     .catch(() => { $('status').textContent = 'NO CONNECTION'; });
-}, 1000);
+}
 
 // stop everything and reset both control sets
 function stopAll(){
@@ -199,7 +198,7 @@ $('stop').onclick = stopAll;
 // $('auto').onclick   = () => fetch('/auto');
 // $('manual').onclick = () => fetch('/manual');
 $('servo').onclick = () => fetch('/servo?on=' + (servoOn ? 0 : 1)).then(r => r.text()).then(t => showServo(t.trim() === '1'));
-$('readBeacon').onclick = () => fetch('/beacon').then(r => r.text()).then(showBeacon);
+$('readBeacon').onclick = refresh;   // health + position + beacon + servo, once
 
 let saved = 'buttons';
 try { saved = localStorage.getItem('mode') || 'buttons'; } catch (e) {}
@@ -296,7 +295,13 @@ void webSetup() {
 }
 
 void webUpdate() {
-  server.handleClient();   // answer any waiting requests
+  // answer waiting requests, but only every 10 ms: checking the network every loop
+  // keeps the WiFi stack busy and delays other interrupts (the Vive needs them on time)
+  static unsigned long lastCheck = 0;
+  if (millis() - lastCheck >= 10) {
+    lastCheck = millis();
+    server.handleClient();
+  }
 
   // safety: no command for too long? stop.
   if (millis() - lastCmdTime >= TIMEOUT_MS) {

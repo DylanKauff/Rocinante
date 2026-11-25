@@ -1,60 +1,41 @@
-// IR beacon detector: an interrupt timestamps each pulse; time between pulses -> 25 / 662 / 0 Hz.
+// IR beacon detector: hardware counts the pulses; every 200 ms, pulses / time = frequency -> 25 / 662 / 0 Hz.
+// No interrupts.
 
 #include <Arduino.h>
 #include "sensors/beacon.h"
+#include "sensors/edge_counter.h"
 
 /// Pin wired to the IR circuit's output.
-static const int PIN_IR = 4;
-/// No pulse for this long (us) = beacon not visible.
-static const unsigned long TIMEOUT_US = 100000;
+static const int PIN_IR = 19;
+/// Count pulses over this long (ms). 200 ms: 25 Hz = 5 pulses, 662 Hz = ~132 pulses.
+static const unsigned long WINDOW_MS = 200;
 
-/// Time between the last two rising edges, in microseconds. Written by the interrupt.
-static volatile unsigned long period   = 0;
-/// micros() of the most recent rising edge. Written by the interrupt.
-static volatile unsigned long lastEdge = 0;
+/// Hardware pulse counter on PIN_IR.
+static EdgeCounter counter;
 /// Latest result: 25, 662, or 0.
 static int freq = 0;
 
-/// Interrupt: runs on every rising edge of the IR signal, records the period.
-static void IRAM_ATTR irISR() {
-  unsigned long now = micros();
-  period   = now - lastEdge;
-  lastEdge = now;
-}
-
 void beaconSetup() {
-  pinMode(PIN_IR, INPUT);
-  attachInterrupt(digitalPinToInterrupt(PIN_IR), irISR, RISING);
+  counter.begin(PIN_IR);
 }
 
 void beaconUpdate() {
-  // copy the interrupt's values first so they can't change mid-calculation
+  static unsigned long windowStart = 0;
+  unsigned long elapsed = millis() - windowStart;
+  if (elapsed < WINDOW_MS) return;
+  windowStart = millis();
+
+  // pulses counted in the window -> frequency (Hz)
+  float f = counter.delta() * 1000.0 / elapsed;
+
   static int counter;
   static int candidate_freq;
   static int last_processed_freq;
-  static unsigned long last_processed_edge;
 
-  unsigned long edge = lastEdge;
-  unsigned long p    = period;
-
-  // no pulse for a while -> beacon not visible
-  if (micros() - edge > TIMEOUT_US) {
-    freq = 0;
-    return;
-  }
-
-  // same pulse as last call -> nothing new to count
-  if (edge == last_processed_edge) {
-    return;
-  }
-  last_processed_edge = edge;
-
-  // period (us) -> frequency (Hz)
-  float f = 1 / (p / 1e6);
   // classify with ranges (real signals are never exact)
-  if (f > 15 && f < 35) {
+  if (f >= 20 && f <= 30) {
     candidate_freq = 25;
-  } else if (f > 550 && f < 750) {
+  } else if (f >= 600 && f <= 700) {
     candidate_freq = 662;
   } else {
     candidate_freq = 0;  // unrecognized = noise

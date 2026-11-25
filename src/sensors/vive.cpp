@@ -1,66 +1,64 @@
-// Vive position, from the course's vive2test sample: read every 10 ms, median-of-3 filter, range check.
-// The low-level pulse decoding lives in vive510.cpp (course library, don't edit).
+// Vive position: the course's vive2test.ino as a module, as close to the original as possible.
+// Differences: pin 23 (sample used 34), no LED, delay(10) became "run every 10 ms" so the
+// rest of loop() keeps going, and it prints x y. Pulse decoding is the course library (vive510.cpp).
 
 #include <Arduino.h>
 #include "sensors/vive.h"
 #include "sensors/vive510.h"
 
-/// Pin wired to the Vive photodiode circuit's output.
-static const int PIN_VIVE = 23;
-/// How often to take a reading (ms). Same as the sample's delay(10).
-static const unsigned long READ_MS = 10;
-/// When the signal is lost, try to re-sync at most this often (ms). Each try blocks the loop ~50 ms.
-static const unsigned long SYNC_MS = 250;
-/// Readings outside MIN..MAX are junk.
-static const uint16_t MIN_COORD = 1000;
-static const uint16_t MAX_COORD = 8000;
+#define SIGNALPIN1 23 // pin receiving signal from Vive circuit
 
-/// Course library object that decodes the sweeps.
-static Vive510 vive(PIN_VIVE);
+Vive510 vive1(SIGNALPIN1);
 
-/// Filtered position (0, 0 = not valid).
-static uint16_t x = 0;
-static uint16_t y = 0;
+/// Filtered position (0, 0 = no position).
+static uint16_t x, y;
 
-/// Middle value of three: one bad reading can't get through.
-static uint16_t med3(uint16_t a, uint16_t b, uint16_t c) {
-  if ((a <= b) && (a <= c)) return (b <= c) ? b : c;
-  if ((b <= a) && (b <= c)) return (a <= c) ? a : c;
-  return (a <= b) ? a : b;
+uint32_t med3filt(uint32_t a, uint32_t b, uint32_t c) {
+  uint32_t middle;
+  if ((a <= b) && (a <= c))
+    middle = (b <= c) ? b : c;
+  else if ((b <= a) && (b <= c))
+    middle = (a <= c) ? a : c;
+  else    middle = (a <= b) ? a : b;
+  return middle;
 }
 
 void viveSetup() {
-  vive.begin();
+  vive1.begin();
+  Serial.println("Vive trackers= started");
 }
 
 void viveUpdate() {
-  static unsigned long lastRead = 0;
-  static unsigned long lastSync = 0;
-  // last 3 raw readings (newest first)
-  static uint16_t x0, x1, x2, y0, y1, y2;
+  // the sample's delay(10): run once every 10 ms
+  static unsigned long lastRun = 0;
+  if (millis() - lastRun < 10) return;
+  lastRun = millis();
 
-  if (vive.status() == VIVE_RECEIVING) {
-    if (millis() - lastRead < READ_MS) return;
-    lastRead = millis();
+  // ---- sample's loop() ----
+  if (vive1.status() == VIVE_RECEIVING) {
+    static uint16_t x0, y0, oldx1, oldx2, oldy1, oldy2;
+    oldx2 = oldx1; oldy2 = oldy1;
+    oldx1 = x0;     oldy1 = y0;
 
-    x2 = x1;  y2 = y1;
-    x1 = x0;  y1 = y0;
-    x0 = vive.xCoord();
-    y0 = vive.yCoord();
-
-    x = med3(x0, x1, x2);
-    y = med3(y0, y1, y2);
-    if (x > MAX_COORD || y > MAX_COORD || x < MIN_COORD || y < MIN_COORD) {
-      x = 0;
-      y = 0;
+    x0 = vive1.xCoord();
+    y0 = vive1.yCoord();
+    x = med3filt(x0, oldx1, oldx2);
+    y = med3filt(y0, oldy1, oldy2);
+    if (x > 8000 || y > 8000 || x< 1000 || y < 1000) {
+      x=0; y=0;
     }
-  } else {
-    x = 0;
-    y = 0;
-    if (millis() - lastSync >= SYNC_MS) {
-      lastSync = millis();
-      vive.sync(5);   // blocks ~50 ms while it counts pulses
-    }
+  }
+  else {
+    x=0;
+    y=0;
+    vive1.sync(5);
+  }
+
+  // print position 5x/s (0 0 = no position)
+  static unsigned long lastPrint = 0;
+  if (millis() - lastPrint >= 200) {
+    lastPrint = millis();
+    Serial.printf("x %u  y %u\n", x, y);
   }
 }
 

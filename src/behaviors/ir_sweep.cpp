@@ -38,6 +38,9 @@ void irSweepUpdate() {
     lastUpdate = now;
     return;
   }
+  // servos only take a new position every 20 ms (50 Hz), so don't rewrite the PWM faster than that.
+  // (Writing it every loop also delays other interrupts and breaks the Vive's timing.)
+  if (now - lastUpdate < 20) return;
   float dt = (now - lastUpdate) / 1000.0;   // seconds since last step
   lastUpdate = now;
 

@@ -5,7 +5,7 @@
 /// Set up the Vive input pin and its interrupt. Call once in setup().
 void viveSetup();
 
-/// Read + filter the latest position, or re-sync if the signal was lost. Call every loop().
+/// Read + filter the latest position (re-syncs if lost), print "x .. y .." 5x/s. Call every loop().
 void viveUpdate();
 
 /// true when the last reading was a good position.

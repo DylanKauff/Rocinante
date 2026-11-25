@@ -1,32 +1,29 @@
-// Wheel encoders: an interrupt counts every pulse; direction comes from the last motor command.
+// Wheel encoders: hardware counts every pulse; direction comes from the last motor command. No interrupts.
 
 #include <Arduino.h>
 #include "drivetrain/encoder.h"
 #include "drivetrain/hbridge.h"
+#include "sensors/edge_counter.h"
 
 /// Encoder signal pin per wheel {LEFT, RIGHT}.
 static const int PIN_ENC[2] = {34, 35};
-/// Running pulse count per wheel. volatile: changed inside the interrupts.
-static volatile long count[2] = {0, 0};
+/// Hardware pulse counter per wheel.
+static EdgeCounter counter[2];
+/// Running pulse count per wheel (+ forward, - reverse).
+static long count[2] = {0, 0};
 
-/// Interrupt: left encoder pulse -> add +1 or -1 depending on motor direction.
-static void IRAM_ATTR leftISR() {
-  count[LEFT] += hbridgeDirection(LEFT);
-}
-
-/// Interrupt: right encoder pulse -> add +1 or -1 depending on motor direction.
-static void IRAM_ATTR rightISR() {
-  count[RIGHT] += hbridgeDirection(RIGHT);
+/// Add the pulses the hardware counted since last time, signed by motor direction.
+static void poll(Wheel w) {
+  count[w] += counter[w].delta() * hbridgeDirection(w);
 }
 
 void encoderSetup() {
-  pinMode(PIN_ENC[LEFT], INPUT);
-  pinMode(PIN_ENC[RIGHT], INPUT);
-  attachInterrupt(digitalPinToInterrupt(PIN_ENC[0]), leftISR, RISING);
-  attachInterrupt(digitalPinToInterrupt(PIN_ENC[1]), rightISR, RISING);
+  counter[LEFT].begin(PIN_ENC[LEFT]);
+  counter[RIGHT].begin(PIN_ENC[RIGHT]);
 }
 
 long encoderCount(Wheel w) {
+  poll(w);
   return count[w];
 }
 
@@ -36,10 +33,10 @@ static long lastCount[2] = {0, 0};
 static unsigned long lastTime[2] = {0, 0};
 
 float encoderSpeed(Wheel w) {
-  long nowCount = count[w];
+  long nowCount = encoderCount(w);
   unsigned long nowTime = micros();
 
-  long dCount = nowCount - lastCount[w];       // counts since last call
+  long dCount = nowCount - lastCount[w];      // counts since last call
   float dt = (nowTime - lastTime[w]) / 1e6;   // seconds since last call
 
   // remember for next time

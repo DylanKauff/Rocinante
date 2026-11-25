@@ -2,7 +2,7 @@
 #pragma once
 #include "drivetrain/hbridge.h"
 
-/// Set up the encoder pins and their interrupts. Call once in setup().
+/// Start the hardware pulse counters on the encoder pins. Call once in setup().
 void encoderSetup();
 
 /// Total pulses counted since power-on (+ forward, - reverse).

@@ -1,7 +1,7 @@
 // IR beacon detector: tells whether the beacon is flashing at 25 Hz, 662 Hz, or not seen.
 #pragma once
 
-/// Set up the IR input pin and its interrupt. Call once in setup().
+/// Start the hardware pulse counter on the IR pin. Call once in setup().
 void beaconSetup();
 
 /// Recompute the beacon frequency from the latest pulses. Call every loop().
