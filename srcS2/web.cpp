@@ -1,0 +1,68 @@
+#include <WiFi.h>
+#include "web.h"
+#include "web_page.h"
+
+String WebControl::status() {
+  return String(beacon.freq) + "," + String(tophat.health) + "," + String(vive.x) + "," +
+         String(vive.y) + "," + String(sweep.on ? 1 : 0) + "," + String(autonomous.running() ? 1 : 0) + "," +
+         String(tof.left) + "," + String(tof.front) + "," + String(tof.right);
+}
+
+void WebControl::begin() {
+  WiFi.softAP(ssid, nullptr, channel);   // open network on `channel`
+
+  // "/" -> the control page
+  server.on("/", [this] {
+    tophat.countPacket();
+    server.send(200, "text/html", PAGE);
+  });
+
+  // "/cmd?v=..&w=.." -> drive (v, w in % -100..100), reply with status. Any drive command ends autonomous.
+  server.on("/cmd", [this] {
+    tophat.countPacket();
+    if (autonomous.running()) autonomous.stop();
+    float v = server.arg("v").toFloat();   // speed %: + forward
+    float w = server.arg("w").toFloat();   // turn %: + left
+    drive.set(v * maxSpeed / 100.0, w * maxTurn / 100.0);
+    server.send(200, "text/plain", status());
+  });
+
+  // "/servo?on=1|0" -> Servo sweep on/off, reply with the new state
+  server.on("/servo", [this] {
+    tophat.countPacket();
+    sweep.setEnabled(server.arg("on") == "1");
+    server.send(200, "text/plain", sweep.on ? "1" : "0");
+  });
+
+  // "/beacon" -> beacon frequency
+  server.on("/beacon", [this] {
+    tophat.countPacket();
+    server.send(200, "text/plain", String(beacon.freq));
+  });
+
+  // "/status" -> "beacon,health,x,y,servo,auto,left,front,right"
+  server.on("/status", [this] {
+    tophat.countPacket();
+    server.send(200, "text/plain", status());
+  });
+
+  // "/auto?on=1|0" -> autonomous on/off, reply with the new state
+  server.on("/auto", [this] {
+    tophat.countPacket();
+    if (server.arg("on") == "1") autonomous.start();
+    else autonomous.stop();
+    server.send(200, "text/plain", autonomous.running() ? "1" : "0");
+  });
+
+  server.begin();
+  Serial.print("Connect to WiFi '");
+  Serial.print(ssid);
+  Serial.print("', then open http://");
+  Serial.println(WiFi.softAPIP());
+}
+
+void WebControl::update() {
+  if (millis() - lastCheck < checkMs) return;   // only every checkMs: polling slows the Vive
+  lastCheck = millis();
+  server.handleClient();
+}

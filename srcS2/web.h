@@ -1,0 +1,36 @@
+// Web control: the robot makes its own WiFi (open, no password) and serves a phone page.
+//   /  page    /cmd?v=..&w=..  drive (% speed, % turn; also ends autonomous)
+//   /servo?on=1|0  servo sweep    /auto?on=1|0  autonomous    /beacon    /status
+// Every request = 1 WiFi packet for the Top Hat.
+#pragma once
+#include <Arduino.h>
+#include <WebServer.h>
+#include "drive.h"
+#include "servo.h"
+#include "beacon.h"
+#include "vive.h"
+#include "tophat.h"
+#include "tof_link.h"
+#include "autonomous.h"
+
+struct WebControl {
+  DiffDrive& drive;        ///< Drivetrain the page drives.
+  TopHat& tophat;          ///< Top Hat (counts packets, gives health).
+  Beacon& beacon;          ///< Beacon (frequency readout).
+  Vive& vive;              ///< Vive (position readout).
+  ServoSweep& sweep;       ///< Servo sweep (on/off button).
+  TofLink& tof;            ///< ToF distances (readout).
+  Autonomous& autonomous;  ///< Autonomous (on/off button).
+  const char* ssid;        ///< WiFi network name (open, no password).
+  int channel;             ///< WiFi channel (1-13). Must match ROBOT_WIFI_CHANNEL in srcC3/main.cpp.
+  float maxSpeed;          ///< Wheel speed at 100% on the page (counts/s).
+  float maxTurn;           ///< Turn rate at 100% on the page (counts/s).
+  unsigned long checkMs;   ///< Check for requests every checkMs (ms). Faster slows the Vive.
+
+  WebServer server{80};
+  unsigned long lastCheck = 0;
+
+  void begin();      // once in setup(): start WiFi + web server
+  void update();     // every loop(): answer requests every checkMs
+  String status();   // "beacon,health,x,y,servo,auto,left,front,right" for the page readout
+};

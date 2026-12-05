@@ -1,5 +1,8 @@
 # Hardware & Wiring Plan
 
+Two boards: the **robot** (ESP32-WROOM-32E DevKitC, section 1) and the **ToF board** (ESP32-C3, section 2).
+They talk wirelessly over ESP-NOW: no data wires between them.
+
 ## 1. The board: ESP32-WROOM-32E (ESP32-DevKitC style)
 
 ![ESP32-DevKitC pin layout](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/_images/esp32_devkitC_v4_pinlayout.png)
@@ -21,8 +24,8 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 
 | GPIO | Connects to | Notes |
 |---|---|---|
-| **27** | I2C **SDA** → Top Hat, TCA9548A | |
-| **14** | I2C **SCL** → Top Hat, TCA9548A | pulses briefly at boot (harmless for I2C) |
+| **27** | I2C **SDA** → Top Hat | |
+| **14** | I2C **SCL** → Top Hat | pulses briefly at boot (harmless for I2C) |
 | **25** | Left motor → SN754410 pin 2 (1A) | PWM |
 | **26** | Left motor → SN754410 pin 7 (2A) | PWM |
 | **32** | Right motor → SN754410 pin 10 (3A) | PWM |
@@ -30,10 +33,10 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 | **34** | Left encoder (photointerrupter out) | interrupt, input only* |
 | **35** | Right encoder (photointerrupter out) | interrupt, input only* |
 | **19** | IR beacon circuit output | interrupt |
-| **18** | Pan servo signal | PWM |
+| **22** | IR servo signal | PWM |
 | **13** | Front bumper switches (to GND) | input with pull-up |
 | **23** | Vive photodiode circuit output | interrupt |
-| *spare* | 4, 16, 17, 21, 22 | free for later (14 pulses briefly at boot) |
+| *spare* | 4, 16, 17, 21 | free for later |
 
 \* 34/35 have no internal pull-up. If your photointerrupter output is open-collector, add a **10 kΩ resistor to 3.3 V**.
 
@@ -51,45 +54,55 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 
 ### Power
 - **All grounds connected together** (ESP32, H-bridge, battery, servo, sensors, Top Hat). I2C won't work without a shared ground.
-- ToF sensors + multiplexer: **3.3 V** (3V3 pin).
 - Servo: **5 V** supply (5V pin or battery regulator), *not* 3.3 V (current spikes can reset the board).
 
 ---
 
-## 2. ToF distance sensors
+## 2. ToF board: ESP32-C3 + 3x VL53L0X
 
-Every VL53 sensor has the **same I2C address (0x29)**, so they go through a **TCA9548A multiplexer**:
-a small board on the same two I2C wires that connects one sensor at a time. **Uses zero extra GPIOs.**
-
-```
-GPIO 27/14 (I2C) ─┬── Top Hat        (0x28)
-                  └── TCA9548A       (0x70)
-                        ├─ ch0 ── ToF FRONT-LOW   (~1" high)
-                        ├─ ch1 ── ToF FRONT-HIGH  (~3.5" high)
-                        ├─ ch2 ── ToF LEFT
-                        └─ ch3 ── ToF RIGHT
-```
+Code: `srcC3/main.cpp` (env `c3`). Reads the three sensors one at a time, ~10x/s, and broadcasts
+`left, front, right` (mm, 0 = nothing seen) over ESP-NOW on WiFi channel 1. The robot receives them in `srcS2/tof_link.cpp`.
 
 ```
- top view                         side view (front →)
-      ┌────[LOW][HIGH]────┐          HIGH ~3.5" ───►  walls, obstacles, robots
- [L]  │      robot        │  [R]     LOW  ~1"   ───►  all of the above + CUBES
-      └───────────────────┘
+ top view
+          [FRONT]  (slightly right of center)
+      ┌──────────────────┐
+ [LEFT]│      robot      │[RIGHT]   wall following keeps the wall on the RIGHT
+      └──────────────────┘
 ```
 
-**Cube detection:** LOW sees something but HIGH doesn't (at the same distance) → it's a 2" cube.
-Both see it → wall / obstacle / robot.
+### C3 pin assignments
 
-### Recommended parts
-- Front-high: [Pololu VL53L1X](https://www.pololu.com/product/3415) — 4 m range, 2.6–5.5 V
-- Front-low + sides: [Adafruit VL53L0X](https://www.adafruit.com/product/3317) — ~1.2 m range, 3–5 V
-- Multiplexer: [Adafruit TCA9548A](https://www.adafruit.com/product/2717) — 8 channels, 3/5 V
+| C3 GPIO | Connects to | Notes |
+|---|---|---|
+| **6** | I2C **SDA** → all 3 ToF sensors | shared bus |
+| **7** | I2C **SCL** → all 3 ToF sensors | shared bus |
+| **8** | **LEFT** ToF XSHUT | strapping pin: fine here, the sensor's pull-up holds it high at boot |
+| **4** | **FRONT** ToF XSHUT | |
+| **10** | **RIGHT** ToF XSHUT | |
+| 3V3 | VIN of all 3 sensors | |
+| GND | GND of all 3 sensors | |
 
-### Buying + build order
-1. **TCA9548A + 1× VL53L1X** (front-high) → get I2C working alongside the Top Hat.
-2. **VL53L0X front-low** → cube detection.
-3. **2× VL53L0X sides** → wall following / position from walls.
-4. **2 bumper limit switches** → both to GPIO 13 (wired in parallel to GND) as a last-resort stop.
+Left/right sides are what the code assumes for the two original sensors (XSHUT 8 and 10). Check with the C3's serial
+(wave a hand at each sensor); wrong side → swap the `XSHUT_` numbers at the top of `srcC3/main.cpp`.
+
+**Why XSHUT:** every VL53L0X starts at the **same I2C address (0x29)**. At startup the C3 holds all of them off, then turns
+them on one at a time and gives each its own address: left 0x30, front 0x31, right 0x32. A sensor that doesn't answer is
+skipped and always reads 0.
+
+### C3 pins to avoid
+
+| C3 GPIO | Why |
+|---|---|
+| 2, 8, 9 | boot (strapping) pins: nothing that pulls them LOW at power-up (9 = BOOT button) |
+| 11–17 | flash chip on most C3 boards |
+| 18, 19 | native USB (upload + serial) |
+| 20, 21 | UART0 |
+| *spare* | 0, 1, 3, 5 |
+
+### Power
+- Sensors run on the C3's **3.3 V**. The C3 itself needs power (USB, or 5 V into its 5V pin from the robot's supply).
+- ESP-NOW is wireless, so the boards don't need a data wire. If they share a supply, they share its ground.
 
 ---
 
@@ -97,8 +110,8 @@ Both see it → wall / obstacle / robot.
 
 | Adding… | Plugs into | Uses a GPIO? |
 |---|---|---|
-| Another ToF | next free multiplexer channel (ch4–ch7) | no |
-| Gyro / IMU (e.g. BNO085, BNO055) | I2C wires directly (GPIO 27/14), its own address | no |
-| Any other I2C sensor | I2C wires directly, or a mux channel if its address clashes | no |
-| A switch / digital sensor | a spare GPIO (4, 16, 17, 21, 22) | yes |
+| Another ToF | C3 I2C bus (GPIO 6/7) + a spare C3 GPIO for its XSHUT, new address 0x33 | yes, on the C3 |
+| Gyro / IMU (e.g. BNO085, BNO055) | robot I2C wires (GPIO 27/14), its own address | no |
+| Any other I2C sensor | robot I2C wires, its own address | no |
+| A switch / digital sensor | a spare robot GPIO (4, 16, 17, 21) | yes |
 | An analog sensor | GPIO 32–39 only (ADC1 — the other ADC doesn't work while WiFi is on) | yes |

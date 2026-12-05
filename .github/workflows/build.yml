@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [robot]
+        env: [s2, c3, s2_memory_test, s2_interrupt_test]
     name: ${{ matrix.env }}
     steps:
       - uses: actions/checkout@v4
