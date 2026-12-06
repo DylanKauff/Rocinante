@@ -17,12 +17,12 @@ Motor   leftMotor {.in1 = 25, .in2 = 26, .pwmHz = 1000};
 Motor   rightMotor{.in1 = 32, .in2 = 33, .pwmHz = 1000};
 Encoder leftEnc   {.motor = leftMotor,  .pin = 34, .minGapUs = 100};
 Encoder rightEnc  {.motor = rightMotor, .pin = 35, .minGapUs = 100};
-Pid     leftPid   {.kp = 10, .ki = 0, .kd = 0};
-Pid     rightPid  {.kp = 10, .ki = 0, .kd = 0};
+Pid leftPid{.kp = 0.003, .ki = 0, .kd = 0};
+Pid rightPid{.kp = 0.003, .ki = 0, .kd = 0};
 DiffDrive drive{.leftMotor = leftMotor, .rightMotor = rightMotor,
                 .leftEnc   = leftEnc,   .rightEnc   = rightEnc,
                 .leftPid   = leftPid,   .rightPid   = rightPid,
-                .controlMs = 20};
+                .controlMs = 50,    .accel      = 2000};
 
 // IR sensor servo + its sweep
 ServoMotor irServo{.pin = 22, .rangeDeg = 270, .minUs = 500, .maxUs = 2500, .freqHz = 50};
@@ -34,8 +34,7 @@ Vive   vive  {.pin = 23, .minCoord = 1000, .maxCoord = 8000, .printMs = 200};
 
 // ToF distances from the C3 (ESP-NOW) + wall following
 TofLink    tof       {.timeoutMs = 500};
-Autonomous autonomous{.drive = drive, .tof = tof, .wallMm = 150, .cornerMm = 200,
-                      .speed = 600, .kp = 3, .maxTurn = 400, .spinTurn = 500};
+Autonomous autonomous{.drive = drive, .tof = tof, .wallMm = 150, .cornerMm = 200, .speed = 350, .kp = 2.5, .maxTurn = 140, .spinTurn = 150};
 
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 40000, .address = 0x28, .periodMs = 500};

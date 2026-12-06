@@ -62,7 +62,10 @@ float Pid::update(float target, float measured, float dt) {
   integral = constrain(integral + ki * error * dt, -1, 1);  // I: built-up error, capped
   float d = kd * (error - prevError) / dt;                  // D: how fast the error changes
   prevError = error;
-  return constrain(p + integral + d, -1, 1);
+  // Never push against the target's direction: a reverse kick flips motor.dir while the wheel still rolls
+  // forward, the encoder then counts backwards, and the controller slams full power -> jerky.
+  if (target > 0) return constrain(p + integral + d, 0, 1);
+  return constrain(p + integral + d, -1, 0);
 }
 
 // ---------------- DiffDrive ----------------
@@ -79,13 +82,22 @@ void DiffDrive::set(float speed, float turn) {
   rightTarget = speed + turn;
 }
 
+// One ramp step: speeding up moves at most `step` toward target; slowing down jumps there at once.
+static float rampToward(float now, float target, float step) {
+  if (target * now < 0) now = 0;                       // reversing: drop to 0 first, then ramp up
+  if (fabs(target) < fabs(now)) return target;         // slowing down / stopping: instant
+  return now + constrain(target - now, -step, step);   // speeding up: at most `step`
+}
+
 void DiffDrive::update() {
   unsigned long now = millis();
   if (now - lastControl < controlMs) return;
   float dt = (now - lastControl) / 1e3;
   lastControl = now;
-  leftMotor.set(leftPid.update(leftTarget, leftEnc.speed(), dt));
-  rightMotor.set(rightPid.update(rightTarget, rightEnc.speed(), dt));
+  leftRamp  = rampToward(leftRamp,  leftTarget,  accel * dt);
+  rightRamp = rampToward(rightRamp, rightTarget, accel * dt);
+  leftMotor.set(leftPid.update(leftRamp, leftEnc.speed(), dt));
+  rightMotor.set(rightPid.update(rightRamp, rightEnc.speed(), dt));
 }
 
 long DiffDrive::turnCounts() {
