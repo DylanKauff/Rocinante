@@ -8,7 +8,7 @@ struct Vive {
   int pin;                 ///< Vive photodiode circuit pin.
   uint16_t minCoord;       ///< Lowest valid x/y (smaller = 0, not valid).
   uint16_t maxCoord;       ///< Highest valid x/y (larger = 0, not valid).
-  unsigned long printMs;   ///< Print "x .. y .." to serial every printMs (ms).
+  unsigned long printMs;   ///< Print "x .. y .." to serial every printMs (ms). 0 = off.
 
   uint16_t x = 0, y = 0;   // result: filtered position (raw Vive units), 0 = not valid
 

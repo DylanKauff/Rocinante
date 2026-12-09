@@ -13,8 +13,11 @@ inline bool checkRobotPins() {
   ok = checkPin("left encoder", leftEnc.pin, false) && ok;
   ok = checkPin("right encoder", rightEnc.pin, false) && ok;
   ok = checkPin("IR servo", irServo.pin, true) && ok;
+  ok = checkPin("claw left servo", clawLeftServo.pin, true) && ok;
+  ok = checkPin("claw right servo", clawRightServo.pin, true) && ok;
   ok = checkPin("beacon", beacon.pin, false) && ok;
-  ok = checkPin("vive", vive.pin, false) && ok;
+  ok = checkPin("vive left", viveLeft.pin, false) && ok;
+  ok = checkPin("vive right", viveRight.pin, false) && ok;
   ok = checkPin("top hat SDA", tophat.sda, true) && ok;
   ok = checkPin("top hat SCL", tophat.scl, true) && ok;
   if (!ok) Serial.println("Fix the FAIL pins in srcS2/main.cpp, then run this test again.");

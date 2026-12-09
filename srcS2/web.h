@@ -1,14 +1,17 @@
 // Web control: the robot makes its own WiFi (open, no password) and serves a phone page.
 //   /  page    /cmd?v=..&w=..  drive (% speed, % turn; also ends autonomous)
-//   /servo?on=1|0  servo sweep    /auto?on=1|0  autonomous    /beacon    /status
+//   /servo?on=1|0  servo sweep    /claw?closed=1|0  claw    /auto?on=1|0  autonomous    /beacon    /status
+//   /map  field map (JSON)    /pose  robot pose for the map    /mark  same + printed to serial (for surveying)
 // Every request = 1 WiFi packet for the Top Hat.
 #pragma once
 #include <Arduino.h>
 #include <WebServer.h>
 #include "drive.h"
 #include "servo.h"
+#include "claw.h"
 #include "beacon.h"
-#include "vive.h"
+#include "pose.h"
+#include "field_map.h"
 #include "tophat.h"
 #include "tof_link.h"
 #include "autonomous.h"
@@ -17,8 +20,10 @@ struct WebControl {
   DiffDrive& drive;        ///< Drivetrain the page drives.
   TopHat& tophat;          ///< Top Hat (counts packets, gives health).
   Beacon& beacon;          ///< Beacon (frequency readout).
-  Vive& vive;              ///< Vive (position readout).
+  Pose& pose;              ///< Robot pose (position readout + map).
+  FieldMap& field;         ///< Field map (drawn on the page).
   ServoSweep& sweep;       ///< Servo sweep (on/off button).
+  Claw& claw;              ///< Claw (close/open button).
   TofLink& tof;            ///< ToF distances (readout).
   Autonomous& autonomous;  ///< Autonomous (on/off button).
   const char* ssid;        ///< WiFi network name (open, no password).
@@ -32,5 +37,6 @@ struct WebControl {
 
   void begin();      // once in setup(): start WiFi + web server
   void update();     // every loop(): answer requests every checkMs
-  String status();   // "beacon,health,x,y,servo,auto,left,front,right" for the page readout
+  String status();     // "beacon,health,x,y,servo,auto,left,front,right" for the page readout
+  String poseText();   // "valid,x,y,deg,leftX,leftY,rightX,rightY,zone,slipping,spacing,errMm" for the map
 };

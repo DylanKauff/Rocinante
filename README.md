@@ -47,7 +47,7 @@ monitor_port = COM5
 2. Flash the robot (`-e s2`), power both boards.
 3. Phone → WiFi **Rocinante** → open the address the robot prints (usually `http://192.168.4.1`). Tap **Refresh**: *Walls* shows the C3's distances.
 4. Put the robot near a wall on its **right**, tap **Autonomous: ON**. Any drive button, STOP, or leaving/locking the page turns it off.
-5. Tune in `srcS2/main.cpp` → `Autonomous autonomous{...}`: `wallMm` (distance to keep), `cornerMm`, `speed`, `kp` (wobbles → lower, drifts away → higher). The robot's serial prints what it decided every 200 ms.
+5. Tune in `srcS2/main.cpp` → `Autonomous autonomous{...}`: `wallMm` (distance to keep), `speed`, `kp` (wobbles → lower, drifts away → higher), `frontStartMm`/`frontStopMm`/`cornerTurn` (corner arc). The robot's serial prints what it decided every 200 ms.
 
 ## Build check (GitHub)
 Every push builds the robot program on GitHub: ✅ / ❌ shows next to each commit and on the badge at the top.
@@ -90,3 +90,4 @@ List them in the same order as the struct in the `.h` (out of order = compile er
 ## Hardware + rules
 - Wiring and pin maps for both boards: [docs/hardware.md](docs/hardware.md)
 - Game rules + final project grading: [docs/rules.md](docs/rules.md)
+- Field map dimensions (inches + mm, Marks, where each shape ends up): [docs/field_map.md](docs/field_map.md) (drawing embedded)

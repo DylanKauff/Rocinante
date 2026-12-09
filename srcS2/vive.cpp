@@ -30,7 +30,7 @@ void Vive::update() {
     lib.sync(5);
   }
 
-  if (millis() - lastPrint >= printMs) {
+  if (printMs && millis() - lastPrint >= printMs) {
     lastPrint = millis();
     Serial.printf("x %u  y %u\n", x, y);
   }

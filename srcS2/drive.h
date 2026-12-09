@@ -50,15 +50,15 @@ struct DiffDrive {
   Encoder &leftEnc, &rightEnc;
   Pid &leftPid, &rightPid;
   unsigned long controlMs;   ///< PID runs every controlMs (ms).
-  float accel;               ///< Speed-up limit (counts/s per second). Lower = smoother starts. Slowing down is instant.
+  float accel;               ///< Wheel speed change limit, up AND down (counts/s per second). Lower = smoother. stop() skips it.
 
   float leftTarget = 0, rightTarget = 0;   // what set() asked for
-  float leftRamp = 0, rightRamp = 0;       // targets the PID actually gets: climb toward leftTarget/rightTarget
+  float leftRamp = 0, rightRamp = 0;       // targets the PID actually gets: slide toward leftTarget/rightTarget
   unsigned long lastControl = 0;
 
   void begin();                          // once in setup()
-  void set(float speed, float turn);     // counts/s; turn + = left, - = right
-  void stop() { set(0, 0); }
+  void set(float speed, float turn);     // counts/s; turn + = left, - = right. Wheels slide there (accel)
+  void stop();                           // safety stop: wheels to 0 at once, no ramp
   void update();                         // every loop(): PID step every controlMs
   long turnCounts();                     // rotation since power-on in encoder counts (+ = left)
 };

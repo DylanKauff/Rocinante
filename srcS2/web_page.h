@@ -24,9 +24,11 @@ static const char PAGE[] = R"rawliteral(
   input[type=range]{width:100%;height:40px}
   #stop{width:100%;font-size:24px;padding:14px;border:0;border-radius:8px;margin:4px 0 20px;background:#c62828;color:#fff}
   .half{display:flex;gap:8px}
-  .half button,#readBeacon,#servo,#auto{flex:1;font-size:18px;padding:14px;border:0;border-radius:8px;background:#444;color:#eee}
-  #readBeacon,#servo,#auto{width:100%;margin-top:8px}
-  #servo.on,#auto.on{background:#2e7d32}
+  .half button,#readBeacon,#servo,#auto,#claw{flex:1;font-size:18px;padding:14px;border:0;border-radius:8px;background:#444;color:#eee}
+  #readBeacon,#servo,#auto,#claw{width:100%;margin-top:8px}
+  #servo.on,#auto.on,#live.on,#claw.on{background:#2e7d32}
+  #map{width:100%;background:#222;border-radius:8px;margin-top:6px}
+  #zone{font-size:20px}
   #beacon,#health,#pos,#walls{font-size:22px}
   .dead{color:#ef5350}
 </style></head><body>
@@ -64,6 +66,13 @@ static const char PAGE[] = R"rawliteral(
   <button id="readBeacon">Refresh</button></div>
 
 <div class="row"><button id="servo">Servo sweep: --</button></div>
+<div class="row"><button id="claw">Close claw</button></div>
+
+<!-- field map + robot. Live polls /pose 4x/s: every poll costs 1 stamina, so it's off until you tap it -->
+<div class="row">Map: <span id="zone">--</span>
+  <canvas id="map" width="400" height="200"></canvas>
+  <div class="half"><button id="live">Live map: OFF</button><button id="mark">Mark</button></div>
+  <div class="hint" id="poseText">Mark = print the robot center's Vive x, y (to survey map corners)</div></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -167,10 +176,89 @@ $('stop').onclick = stopAll;
 
 $('auto').onclick  = () => fetch('/auto?on=' + (autoOn ? 0 : 1)).then(r => r.text()).then(t => showAuto(t.trim() === '1'));
 $('servo').onclick = () => fetch('/servo?on=' + (servoOn ? 0 : 1)).then(r => r.text()).then(t => showServo(t.trim() === '1'));
+// claw: tap = close (grab) / open; button turns green while clamped
+let clawClosed = false;
+function showClaw(c){ clawClosed = c; $('claw').textContent = c ? 'Open claw (holding)' : 'Close claw'; $('claw').classList.toggle('on', c); }
+$('claw').onclick = () => fetch('/claw?closed=' + (clawClosed ? 0 : 1)).then(r => r.text()).then(t => showClaw(t.trim() === '1'));
 $('readBeacon').onclick = refresh;   // health + position + beacon + servo + auto + walls, once
+
+// ---- field map: shapes from /map (once), robot from /pose ----
+let field = null, pose = null, liveTimer = null, view = null;
+
+function loadMap(){
+  fetch('/map').then(r => r.json()).then(m => {
+    field = m;
+    // fit the field in the canvas, same scale in x and y (Vive y points up)
+    const pts = m.floor.concat(m.platform), c = $('map'), pad = 10;
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const s = (c.width - 2 * pad) / (maxX - minX);
+    c.height = (maxY - minY) * s + 2 * pad;
+    view = {X: x => pad + (x - minX) * s, Y: y => c.height - pad - (y - minY) * s};
+    drawMap();
+  }).catch(() => { $('zone').textContent = 'map not loaded'; });
+}
+
+function drawMap(){
+  if (!field) return;
+  const g = $('map').getContext('2d'), {X, Y} = view;
+  g.clearRect(0, 0, $('map').width, $('map').height);
+  const shape = (pts, fill) => {
+    g.beginPath();
+    pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])));
+    g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = '#777'; g.stroke();
+  };
+  shape(field.floor, '#3a3a3a');                      // floor: dark grey
+  field.ramps.forEach(r => shape(r, '#8d6e3f'));      // ramps: brown
+  shape(field.platform, '#c9a36a');                   // platform: tan
+  field.dead.forEach(d => shape(d, '#5c1f1f'));       // dead zones: dark red
+  field.goals.forEach(([name, x1, y1, x2, y2]) => {   // goals: thick red/blue line + label
+    g.strokeStyle = name.startsWith('red') ? '#ff5252' : '#448aff'; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(X(x1), Y(y1)); g.lineTo(X(x2), Y(y2)); g.stroke(); g.lineWidth = 1;
+    g.fillStyle = '#fff'; g.font = '10px sans-serif';
+    g.fillText(name.split(' ')[1], (X(x1) + X(x2)) / 2 + 4, (Y(y1) + Y(y2)) / 2 - 4);
+  });
+  if (!pose) return;
+  g.fillStyle = '#ffeb3b';                            // raw Vive readings: yellow dots
+  [[pose.lx, pose.ly], [pose.rx, pose.ry]].forEach(([x, y]) => {
+    if (x && y) { g.beginPath(); g.arc(X(x), Y(y), 3, 0, 7); g.fill(); }
+  });
+  if (!pose.valid) return;
+  const a = pose.deg * Math.PI / 180, px = X(pose.x), py = Y(pose.y), L = 14;   // robot: arrow pointing forward
+  g.beginPath();
+  g.moveTo(px + L * Math.cos(a), py - L * Math.sin(a));
+  g.lineTo(px + 0.6 * L * Math.cos(a + 2.5), py - 0.6 * L * Math.sin(a + 2.5));
+  g.lineTo(px + 0.6 * L * Math.cos(a - 2.5), py - 0.6 * L * Math.sin(a - 2.5));
+  g.closePath(); g.fillStyle = pose.slip ? '#ff5252' : '#69f0ae'; g.fill();   // red = slipping
+}
+
+// reply from /pose or /mark: "valid,x,y,deg,leftX,leftY,rightX,rightY,zone,slipping,spacing,errMm"
+function showPose(t){
+  const v = t.trim().split(',');
+  pose = {valid: v[0] === '1', x: +v[1], y: +v[2], deg: +v[3], lx: +v[4], ly: +v[5], rx: +v[6], ry: +v[7],
+          zone: v[8], slip: v[9] === '1', spacing: v[10], err: v[11]};
+  $('zone').textContent = !pose.valid ? 'waiting for both Vives' : pose.zone + (pose.slip ? '  SLIPPING' : '');
+  $('poseText').textContent = 'x ' + pose.x + '  y ' + pose.y + '  heading ' + pose.deg + '°  ±' + pose.err +
+                              ' mm   |  Vive spacing ' + pose.spacing;
+  drawMap();
+}
+function getPose(){
+  fetch('/pose').then(r => r.text()).then(showPose).catch(() => { $('status').textContent = 'NO CONNECTION'; });
+}
+$('live').onclick = () => {
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+  else liveTimer = setInterval(getPose, 250);
+  $('live').textContent = 'Live map: ' + (liveTimer ? 'ON' : 'OFF');
+  $('live').classList.toggle('on', !!liveTimer);
+};
+$('mark').onclick = () => fetch('/mark').then(r => r.text()).then(t => {
+  showPose(t);
+  $('poseText').textContent = 'MARK  x ' + pose.x + '  y ' + pose.y + '  (also printed to serial)';
+});
 
 let saved = 'buttons';
 try { saved = localStorage.getItem('mode') || 'buttons'; } catch (e) {}
 setMode(saved);
+loadMap();
 </script></body></html>
 )rawliteral";

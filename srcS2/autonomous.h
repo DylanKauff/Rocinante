@@ -1,8 +1,11 @@
-// Autonomous: follow the wall on the robot's RIGHT side, around and around.
-//   corner ahead (front close)   -> spin left in place
-//   no wall on the right         -> curve right to find one
-//   wall on the right            -> drive forward, steering to keep wallMm from it
-//   no ToF data from the C3      -> stop
+// Autonomous: follow the wall on the robot's RIGHT side, around and around. One formula, always on:
+//   wall term = steer to keep wallMm from the right wall (P), capped at maxTurn
+//   closeness = how close the front wall is: 0 at frontStartMm or farther, 1 at frontStopMm or closer
+//   speed     = speed * (1 - closeness)                          slows as the front wall gets close
+//   turn      = wall term * (1 - closeness) + cornerTurn * closeness   wall steering fades out, left turn fades in
+// So a corner is a smooth left arc; turning in place only happens at frontStopMm. No wall on the right
+// (ToF reads 0) = treat it as noWallMm away -> firm right curve around the wall's end.
+// No ToF data from the C3 -> stop.
 #pragma once
 #include "drive.h"
 #include "tof_link.h"
@@ -11,11 +14,13 @@ struct Autonomous {
   DiffDrive& drive;   ///< Drivetrain to move with.
   TofLink& tof;       ///< Distances from the C3 (left, front, right in mm).
   int wallMm;         ///< Distance to keep from the right wall (mm).
-  int cornerMm;       ///< Front closer than this = corner ahead: spin left (mm).
-  float speed;        ///< Forward speed while following (counts/s).
-  float kp;           ///< Steering per mm of wall error (counts/s per mm). Wobbles? Lower it.
-  float maxTurn;      ///< Steering limit while driving forward (counts/s).
-  float spinTurn;     ///< Spin rate at a corner (counts/s).
+  float speed;        ///< Forward speed with nothing ahead (counts/s).
+  float kp;           ///< Steering per mm of wall error (counts/s per mm). Weaves along the wall? Lower it.
+  float maxTurn;      ///< Cap on the wall steering (counts/s). Wraps around wall ends too wide? raise.
+  int frontStartMm;   ///< Front wall closer than this starts the corner (mm). Corner too close to the wall? raise.
+  int frontStopMm;    ///< Front wall this close = stopped, turning left in place only (mm).
+  float cornerTurn;   ///< Left turn when the front wall is at frontStopMm (counts/s). Bigger = tighter corner arc.
+  int noWallMm;       ///< Right ToF sees nothing = pretend the wall is this far (mm). Over ~wallMm + maxTurn/kp = full maxTurn.
 
   bool on = false;
   unsigned long lastPrint = 0;

@@ -3,9 +3,17 @@
 #include "web_page.h"
 
 String WebControl::status() {
-  return String(beacon.freq) + "," + String(tophat.health) + "," + String(vive.x) + "," +
-         String(vive.y) + "," + String(sweep.on ? 1 : 0) + "," + String(autonomous.running() ? 1 : 0) + "," +
-         String(tof.left) + "," + String(tof.front) + "," + String(tof.right);
+  int x = pose.valid ? (int)pose.x : 0, y = pose.valid ? (int)pose.y : 0;
+  return String(beacon.freq) + "," + String(tophat.health) + "," + String(x) + "," + String(y) + "," +
+         String(sweep.on ? 1 : 0) + "," + String(autonomous.running() ? 1 : 0) + "," + String(tof.left) + "," +
+         String(tof.front) + "," + String(tof.right);
+}
+
+String WebControl::poseText() {
+  return String(pose.valid ? 1 : 0) + "," + String((int)pose.x) + "," + String((int)pose.y) + "," +
+         String((int)pose.headingDeg()) + "," + String(pose.viveLeft.x) + "," + String(pose.viveLeft.y) + "," +
+         String(pose.viveRight.x) + "," + String(pose.viveRight.y) + "," + zoneName(field.zoneAt(pose.x, pose.y)) +
+         "," + String(pose.slipping ? 1 : 0) + "," + String((int)pose.viveSpacing) + "," + String((int)pose.errMm());
 }
 
 void WebControl::begin() {
@@ -34,6 +42,13 @@ void WebControl::begin() {
     server.send(200, "text/plain", sweep.on ? "1" : "0");
   });
 
+  // "/claw?closed=1|0" -> close (grab cube) / open the claw, reply with the new state
+  server.on("/claw", [this] {
+    tophat.countPacket();
+    claw.setClosed(server.arg("closed") == "1");
+    server.send(200, "text/plain", claw.closed ? "1" : "0");
+  });
+
   // "/beacon" -> beacon frequency
   server.on("/beacon", [this] {
     tophat.countPacket();
@@ -52,6 +67,27 @@ void WebControl::begin() {
     if (server.arg("on") == "1") autonomous.start();
     else autonomous.stop();
     server.send(200, "text/plain", autonomous.running() ? "1" : "0");
+  });
+
+  // "/map" -> the field map, sent once when the page opens
+  server.on("/map", [this] {
+    tophat.countPacket();
+    server.send(200, "application/json", field.json());
+  });
+
+  // "/pose" -> robot pose for the map (the page asks 4x/s while Live map is on)
+  server.on("/pose", [this] {
+    tophat.countPacket();
+    server.send(200, "text/plain", poseText());
+  });
+
+  // "/mark" -> same as /pose, also printed to serial: put the robot's center on a map corner, tap Mark
+  server.on("/mark", [this] {
+    tophat.countPacket();
+    Serial.printf("MARK  x %d  y %d  heading %d deg  (left Vive %u,%u  right Vive %u,%u)\n", (int)pose.x,
+                  (int)pose.y, (int)pose.headingDeg(), pose.viveLeft.x, pose.viveLeft.y, pose.viveRight.x,
+                  pose.viveRight.y);
+    server.send(200, "text/plain", poseText());
   });
 
   server.begin();

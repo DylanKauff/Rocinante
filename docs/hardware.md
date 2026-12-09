@@ -35,8 +35,11 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 | **19** | IR beacon circuit output | interrupt |
 | **22** | IR servo signal | PWM |
 | **13** | Front bumper switches (to GND) | input with pull-up |
-| **23** | Vive photodiode circuit output | interrupt |
-| *spare* | 4, 16, 17, 21 | free for later |
+| **23** | Vive RIGHT (back-right corner) photodiode circuit output | interrupt |
+| **4** | Vive LEFT (back-left corner) photodiode circuit output | interrupt |
+| **16** | Claw LEFT servo signal | PWM |
+| **17** | Claw RIGHT servo signal | PWM |
+| *spare* | 21 | free for later |
 
 \* 34/35 have no internal pull-up. If your photointerrupter output is open-collector, add a **10 kΩ resistor to 3.3 V**.
 
@@ -113,5 +116,5 @@ skipped and always reads 0.
 | Another ToF | C3 I2C bus (GPIO 6/7) + a spare C3 GPIO for its XSHUT, new address 0x33 | yes, on the C3 |
 | Gyro / IMU (e.g. BNO085, BNO055) | robot I2C wires (GPIO 27/14), its own address | no |
 | Any other I2C sensor | robot I2C wires, its own address | no |
-| A switch / digital sensor | a spare robot GPIO (4, 16, 17, 21) | yes |
+| A switch / digital sensor | the spare robot GPIO (21) | yes |
 | An analog sensor | GPIO 32–39 only (ADC1 — the other ADC doesn't work while WiFi is on) | yes |

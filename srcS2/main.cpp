@@ -3,8 +3,11 @@
 #include <Arduino.h>
 #include "drive.h"
 #include "servo.h"
+#include "claw.h"
 #include "beacon.h"
 #include "vive.h"
+#include "pose.h"
+#include "field_map.h"
 #include "tophat.h"
 #include "tof_link.h"
 #include "autonomous.h"
@@ -28,18 +31,70 @@ DiffDrive drive{.leftMotor = leftMotor, .rightMotor = rightMotor,
 ServoMotor irServo{.pin = 22, .rangeDeg = 270, .minUs = 500, .maxUs = 2500, .freqHz = 50};
 ServoSweep sweep  {.servo = irServo, .startDeg = 270, .endDeg = 50, .degPerS = 240};
 
+// Claw: 2 servos tilt 30 deg inward to clamp a cube (web button). Servo range/pulses: check your servo's spec.
+ServoMotor clawLeftServo {.pin = 16, .rangeDeg = 180, .minUs = 500, .maxUs = 2500, .freqHz = 50};
+ServoMotor clawRightServo{.pin = 17, .rangeDeg = 180, .minUs = 500, .maxUs = 2500, .freqHz = 50};
+Claw claw{.left = clawLeftServo, .right = clawRightServo,
+          .leftOpenDeg  = 1, .leftClosedDeg  = 30,    // tilts the wrong way? use 120
+          .rightOpenDeg = 269, .rightClosedDeg = 239};  // tilts the wrong way? use 60
+
 // Sensors
 Beacon beacon{.pin = 19, .windowMs = 200, .lo25 = 20, .hi25 = 30, .lo662 = 600, .hi662 = 700, .confirm = 3};
-Vive   vive  {.pin = 23, .minCoord = 1000, .maxCoord = 8000, .printMs = 200};
+
+// Vives: two photodiodes at the robot's back corners. Raw readings; `pose` below turns them into x, y, heading.
+Vive viveLeft {.pin = 4,  .minCoord = 1000, .maxCoord = 8000, .printMs = 0};   // back-left
+Vive viveRight{.pin = 23, .minCoord = 1000, .maxCoord = 8000, .printMs = 0};   // back-right
+
+// Pose: wheels predict, Vives correct (Kalman), slipping -> follow the Vives. Fill in the "measured" block; tune the rest only as problems show up.
+Pose pose{.viveLeft = viveLeft, .viveRight = viveRight, .leftEnc = leftEnc, .rightEnc = rightEnc,
+          // ---- measured ----
+          .wheelDiameterMm = 60,       // drive wheel diameter (mm)
+          .countsPerOutputRev = 700,   // encoder spec: counts per gearbox output (wheel) turn (16 per motor turn)
+          .countsDivider = 4,          // spec counts every edge of both channels (4 per pulse); we count rising edges of 1 channel
+          .trackMm = 182.5,            // left tread center -> right tread center (mm)
+          .viveSpacingMm = 175,        // left Vive center -> right Vive center (mm)
+          .viveForwardMm = 0,          // Vives' midpoint -> axle center the robot turns around (mm); 0 = on the axle
+          .vivePerMm = 1.5,            // PLACEHOLDER: Mark distance redBottom->blueBottom (Vive units) / 3570.6 mm
+          .turnSign = 1,               // spin left but the map arrow turns right? -> -1
+          // ---- tune only when a problem shows up ----
+          .wheelErrMm = 50,     // wheel drift per 1 m driven (mm). Bigger = trust Vives more. Pose lags/jumps on correction? raise
+          .wheelErrDeg = 20,    // wheel heading drift per 360 deg turned (deg). Same idea for the arrow's direction
+          .viveErrMm = 10,      // Vive noise (mm). Bigger = trust wheels more. Robot still but pose jitters? raise
+          .slipMm = 80,         // Vive this far from the estimate (mm) = suspicious. SLIPPING in normal driving? raise. Shoves missed? lower
+          .slipDeg = 15,        // same, for heading (deg)
+          .slipConfirm = 3,     // suspicious readings in a row = SLIPPING (fewer = Vive glitch, ignored). Glitches trigger it? raise
+          .agreeMm = 30,        // while slipping: wheels match Vives within this (mm) over checkMs = slip over. Never ends? raise
+          .checkMs = 500,       // while slipping: length of each wheels-vs-Vives comparison (ms)
+          .periodMs = 20, .printMs = 500};
+
+// Field map (Vive units), built from 4 corner Marks + the field's dimensions (mm).
+// Lighthouse moved? Re-Mark only the 4 corners (robot backed into each). Picture + field frame: field_map.h.
+FieldMap field{
+    .redBottom = {1070, 1140}, .blueBottom = {6690, 1140},   // PLACEHOLDERS: tap Mark in each corner
+    .blueTop   = {6690, 3260}, .redTop     = {1070, 3260},
+    .markBackMm = 44.5, .markSideMm = 88.9,                    // robot backed in: Vives 1.75 in from back, 3.5 in from side
+    .lengthMm = 3657.6, .widthMm = 1524,                       // 144 x 60 in (rules)
+    .rampStartMm = 419.1, .rampLengthMm = 952.5, .rampDepthMm = 520.7,   // 16.5, 37.5 in (rules), 20.5 in (measured)
+    .lowGoalCenterMm = 749.3, .lowGoalWidthMm = 127,           // 29.5 in from bottom wall, 5 in wide
+    .highGoalOffsetMm = 76.2, .highGoalWidthMm = 127,          // 3 in from the top of the ramp, 5 in wide
+    .deadWidthMm = 203.2, .deadDepthMm = 127};                 // 8 in wide, 5 in out from the platform edge
 
 // ToF distances from the C3 (ESP-NOW) + wall following
 TofLink    tof       {.timeoutMs = 500};
-Autonomous autonomous{.drive = drive, .tof = tof, .wallMm = 150, .cornerMm = 200, .speed = 350, .kp = 2.5, .maxTurn = 140, .spinTurn = 150};
+Autonomous autonomous{.drive = drive, .tof = tof,
+                      .wallMm = 150,         // distance to keep from the right wall (mm)
+                      .speed = 350,          // cruise speed, nothing ahead (counts/s)
+                      .kp = 2.5,             // steering per mm of wall error. Weaves? lower. Drifts off the wall? raise
+                      .maxTurn = 140,        // cap on wall steering (counts/s). Wraps wall ends too wide? raise
+                      .frontStartMm = 400,   // front wall closer than this: start slowing + arcing left (mm)
+                      .frontStopMm = 120,    // front wall this close: stopped, turning left in place (mm)
+                      .cornerTurn = 150,     // left turn at frontStopMm (counts/s). Bigger = tighter corners
+                      .noWallMm = 400};      // right ToF sees nothing = wall this far -> firm right curve (mm)
 
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 40000, .address = 0x28, .periodMs = 500};
-WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .vive = vive, .sweep = sweep,
-                .tof = tof, .autonomous = autonomous, .ssid = "Rocinante", .channel = 1,
+WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep,
+                .claw = claw, .tof = tof, .autonomous = autonomous, .ssid = "Rocinante", .channel = 1,
                 .maxSpeed = 1350, .maxTurn = 1350, .checkMs = 10};
 
 // =========================================================================
@@ -51,9 +106,15 @@ void setup() {
   tof.begin();                                    // after web.begin(): ESP-NOW needs WiFi on
   tophat.begin();
   beacon.begin();
-  vive.begin();
+  viveLeft.begin();
+  viveRight.begin();
+  pose.begin();                                   // after drive + Vives
+  field.begin();
   irServo.begin();
   sweep.begin();
+  clawLeftServo.begin();
+  clawRightServo.begin();
+  claw.begin();                                   // after its servos: open
 }
 
 void loop() {
@@ -61,7 +122,9 @@ void loop() {
   tof.update();                                   // newest distances from the C3
   autonomous.update();                            // wall follow -> drive.set() (only while ON)
   beacon.update();                                // classify IR frequency
-  vive.update();                                  // position on the field
+  viveLeft.update();                              // raw Vive readings
+  viveRight.update();
+  pose.update();                                  // wheels + Vives -> x, y, heading
   sweep.update();                                 // IR servo sweep (only while ON)
   tophat.update();                                // 2 Hz: report packets, read health
 

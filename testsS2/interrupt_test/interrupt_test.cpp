@@ -24,6 +24,8 @@
 #include "servo.h"
 #include "beacon.h"
 #include "vive.h"
+#include "pose.h"
+#include "field_map.h"
 #include "tophat.h"
 #include "web.h"
 

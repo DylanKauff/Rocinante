@@ -82,11 +82,14 @@ void DiffDrive::set(float speed, float turn) {
   rightTarget = speed + turn;
 }
 
-// One ramp step: speeding up moves at most `step` toward target; slowing down jumps there at once.
+void DiffDrive::stop() {
+  set(0, 0);
+  leftRamp = rightRamp = 0;   // skip the ramp: stop now (Autonomous off, no ToF data, 0 health)
+}
+
+// One ramp step: move at most `step` toward target, speeding up or slowing down (also through 0 when reversing).
 static float rampToward(float now, float target, float step) {
-  if (target * now < 0) now = 0;                       // reversing: drop to 0 first, then ramp up
-  if (fabs(target) < fabs(now)) return target;         // slowing down / stopping: instant
-  return now + constrain(target - now, -step, step);   // speeding up: at most `step`
+  return now + constrain(target - now, -step, step);
 }
 
 void DiffDrive::update() {
