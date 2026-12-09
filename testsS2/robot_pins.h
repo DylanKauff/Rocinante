@@ -15,6 +15,7 @@ inline bool checkRobotPins() {
   ok = checkPin("IR servo", irServo.pin, true) && ok;
   ok = checkPin("claw left servo", clawLeftServo.pin, true) && ok;
   ok = checkPin("claw right servo", clawRightServo.pin, true) && ok;
+  ok = checkPin("arm servo", armServo.pin, true) && ok;
   ok = checkPin("beacon", beacon.pin, false) && ok;
   ok = checkPin("vive left", viveLeft.pin, false) && ok;
   ok = checkPin("vive right", viveRight.pin, false) && ok;

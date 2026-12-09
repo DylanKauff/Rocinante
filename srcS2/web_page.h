@@ -25,8 +25,8 @@ static const char PAGE[] = R"rawliteral(
   #stop{width:100%;font-size:24px;padding:14px;border:0;border-radius:8px;margin:4px 0 20px;background:#c62828;color:#fff}
   .half{display:flex;gap:8px}
   .half button,#readBeacon,#servo,#auto,#claw{flex:1;font-size:18px;padding:14px;border:0;border-radius:8px;background:#444;color:#eee}
-  #readBeacon,#servo,#auto,#claw{width:100%;margin-top:8px}
-  #servo.on,#auto.on,#live.on,#claw.on{background:#2e7d32}
+  #readBeacon,#servo,#auto{width:100%;margin-top:8px}
+  #servo.on,#auto.on,#live.on,#claw.on,.arm.on{background:#2e7d32}
   #map{width:100%;background:#222;border-radius:8px;margin-top:6px}
   #zone{font-size:20px}
   #beacon,#health,#pos,#walls{font-size:22px}
@@ -66,7 +66,8 @@ static const char PAGE[] = R"rawliteral(
   <button id="readBeacon">Refresh</button></div>
 
 <div class="row"><button id="servo">Servo sweep: --</button></div>
-<div class="row"><button id="claw">Close claw</button></div>
+<div class="row half"><button id="claw">Close claw</button></div>
+<div class="row half"><button class="arm on" id="armUp">Arm up</button><button class="arm" id="armScore">Arm score</button><button class="arm" id="armDown">Arm down</button></div>
 
 <!-- field map + robot. Live polls /pose 4x/s: every poll costs 1 stamina, so it's off until you tap it -->
 <div class="row">Map: <span id="zone">--</span>
@@ -180,6 +181,16 @@ $('servo').onclick = () => fetch('/servo?on=' + (servoOn ? 0 : 1)).then(r => r.t
 let clawClosed = false;
 function showClaw(c){ clawClosed = c; $('claw').textContent = c ? 'Open claw (holding)' : 'Close claw'; $('claw').classList.toggle('on', c); }
 $('claw').onclick = () => fetch('/claw?closed=' + (clawClosed ? 0 : 1)).then(r => r.text()).then(t => showClaw(t.trim() === '1'));
+// arm: 3 buttons (up / score / down); the one the arm is going to turns green. Starts up at power-up.
+function showArm(where){
+  $('armUp').classList.toggle('on', where === 'up');
+  $('armScore').classList.toggle('on', where === 'score');
+  $('armDown').classList.toggle('on', where === 'down');
+}
+function moveArm(where){ fetch('/arm?pos=' + where).then(r => r.text()).then(t => showArm(t.trim())); }
+$('armUp').onclick = () => moveArm('up');
+$('armScore').onclick = () => moveArm('score');
+$('armDown').onclick = () => moveArm('down');
 $('readBeacon').onclick = refresh;   // health + position + beacon + servo + auto + walls, once
 
 // ---- field map: shapes from /map (once), robot from /pose ----

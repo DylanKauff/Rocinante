@@ -33,13 +33,14 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 | **34** | Left encoder (photointerrupter out) | interrupt, input only* |
 | **35** | Right encoder (photointerrupter out) | interrupt, input only* |
 | **19** | IR beacon circuit output | interrupt |
-| **22** | IR servo signal | PWM |
+| **4** | IR servo signal | PWM |
 | **13** | Front bumper switches (to GND) | input with pull-up |
 | **23** | Vive RIGHT (back-right corner) photodiode circuit output | interrupt |
-| **4** | Vive LEFT (back-left corner) photodiode circuit output | interrupt |
-| **16** | Claw LEFT servo signal | PWM |
-| **17** | Claw RIGHT servo signal | PWM |
-| *spare* | 21 | free for later |
+| **22** | Vive LEFT (back-left corner) photodiode circuit output | interrupt |
+| **16** | Claw RIGHT servo signal | PWM |
+| **17** | Arm servo signal (swings the claw: up / score / down) | PWM |
+| **21** | Claw LEFT servo signal | PWM |
+| *spare* | none left (input-only 36, 39 are free for sensors) | |
 
 \* 34/35 have no internal pull-up. If your photointerrupter output is open-collector, add a **10 kΩ resistor to 3.3 V**.
 
@@ -64,7 +65,7 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 ## 2. ToF board: ESP32-C3 + 3x VL53L0X
 
 Code: `srcC3/main.cpp` (env `c3`). Reads the three sensors one at a time, ~10x/s, and broadcasts
-`left, front, right` (mm, 0 = nothing seen) over ESP-NOW on WiFi channel 1. The robot receives them in `srcS2/tof_link.cpp`.
+`left, front, right` (mm, 0 = nothing seen) over ESP-NOW on WiFi channel 6 (same as the robot's web network). The robot receives them in `srcS2/tof_link.cpp`.
 
 ```
  top view
@@ -116,5 +117,5 @@ skipped and always reads 0.
 | Another ToF | C3 I2C bus (GPIO 6/7) + a spare C3 GPIO for its XSHUT, new address 0x33 | yes, on the C3 |
 | Gyro / IMU (e.g. BNO085, BNO055) | robot I2C wires (GPIO 27/14), its own address | no |
 | Any other I2C sensor | robot I2C wires, its own address | no |
-| A switch / digital sensor | the spare robot GPIO (21) | yes |
+| A switch / digital sensor | robot GPIO 36 or 39 (input only, no pull-up) | yes |
 | An analog sensor | GPIO 32–39 only (ADC1 — the other ADC doesn't work while WiFi is on) | yes |

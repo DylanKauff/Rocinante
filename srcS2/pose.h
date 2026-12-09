@@ -20,7 +20,7 @@ struct Pose {
   Encoder& rightEnc;         ///< Right wheel encoder.
   float wheelDiameterMm;     ///< Drive wheel diameter (mm).
   float countsPerOutputRev;  ///< Encoder spec: counts per gearbox output shaft (= wheel) turn.
-  float countsDivider;       ///< Spec counts all 4 edges of 2 channels; we count 1 edge of 1 channel -> 4.
+  float countsDivider;       ///< Spec counts / the edges we actually count. Measure: motor test "r" must turn the wheel once.
                              ///< Pose drifts ~4x too far/short when driving? this is the first suspect.
   float trackMm;             ///< Distance between the wheels (mm). Spin in place 360 deg: adjust until theta agrees.
   float viveSpacingMm;       ///< Distance between the two Vives (mm), measured.

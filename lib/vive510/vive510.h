@@ -32,6 +32,8 @@ private:
   int m_pulseType; // 1 is J, 2 is K
   
   uint32_t m_lastFalling;
+  uint32_t m_flashFalling;   // EDITED (Rocinante): end of the last sync flash; sweeps are timed from it
+  volatile uint32_t m_lastSweepUs = 0;   // EDITED (Rocinante): when the last x/y was stored (micros)
   int m_spurious;
 
   int isJPulse(uint32_t pulsewidth);
@@ -42,6 +44,7 @@ public:
   Vive510(int pin);
   uint16_t xCoord();
   uint16_t yCoord();
+  uint32_t lastSweepUs();   // EDITED (Rocinante): micros() of the last x/y stored; old = Vive blocked
   uint32_t sync(int);
   int status();
   void stop();

@@ -20,7 +20,7 @@ constexpr int XSHUT_RIGHT = 10;
 constexpr uint16_t MAX_MM = 2000;   // readings past this (or timeouts) are sent as 0 = nothing seen
 
 /// The robot's WiFi channel. Must match `.channel` of `web` in srcS2/main.cpp.
-constexpr int ROBOT_WIFI_CHANNEL = 1;
+constexpr int ROBOT_WIFI_CHANNEL = 6;
 
 /// One message to the robot. Must match TofPacket in srcS2/tof_link.h exactly.
 struct TofPacket {

@@ -4,6 +4,7 @@
 #include "drive.h"
 #include "servo.h"
 #include "claw.h"
+#include "arm.h"
 #include "beacon.h"
 #include "vive.h"
 #include "pose.h"
@@ -20,52 +21,61 @@ Motor   leftMotor {.in1 = 25, .in2 = 26, .pwmHz = 1000};
 Motor   rightMotor{.in1 = 32, .in2 = 33, .pwmHz = 1000};
 Encoder leftEnc   {.motor = leftMotor,  .pin = 34, .minGapUs = 100};
 Encoder rightEnc  {.motor = rightMotor, .pin = 35, .minGapUs = 100};
-Pid leftPid{.kp = 0.003, .ki = 0, .kd = 0};
-Pid rightPid{.kp = 0.003, .ki = 0, .kd = 0};
+Pid leftPid{.kp = 0.001, .ki = 0, .kd = 0};  // speed surges up/down? lower. Too slow to reach speed? raise
+Pid rightPid{.kp = 0.001, .ki = 0, .kd = 0};
 DiffDrive drive{.leftMotor = leftMotor, .rightMotor = rightMotor,
                 .leftEnc   = leftEnc,   .rightEnc   = rightEnc,
                 .leftPid   = leftPid,   .rightPid   = rightPid,
                 .controlMs = 50,    .accel      = 2000};
 
 // IR sensor servo + its sweep
-ServoMotor irServo{.pin = 22, .rangeDeg = 270, .minUs = 500, .maxUs = 2500, .freqHz = 50};
+ServoMotor irServo{.pin = 4, .rangeDeg = 270, .minUs = 500, .maxUs = 2500, .freqHz = 50};
 ServoSweep sweep  {.servo = irServo, .startDeg = 270, .endDeg = 50, .degPerS = 240};
 
-// Claw: 2 servos tilt 30 deg inward to clamp a cube (web button). Servo range/pulses: check your servo's spec.
-ServoMotor clawLeftServo {.pin = 16, .rangeDeg = 180, .minUs = 500, .maxUs = 2500, .freqHz = 50};
-ServoMotor clawRightServo{.pin = 17, .rangeDeg = 180, .minUs = 500, .maxUs = 2500, .freqHz = 50};
-Claw claw{.left = clawLeftServo, .right = clawRightServo,
-          .leftOpenDeg  = 1, .leftClosedDeg  = 30,    // tilts the wrong way? use 120
-          .rightOpenDeg = 269, .rightClosedDeg = 239};  // tilts the wrong way? use 60
+// Claw: 2 servos (270 deg) tilt inward to clamp a cube (web button). Pins + angles tuned with the servo test.
+ServoMotor clawLeftServo{.pin = 21, .rangeDeg = 270, .minUs = 500, .maxUs = 2500, .freqHz = 50};
+ServoMotor clawRightServo{.pin = 16, .rangeDeg = 270, .minUs = 500, .maxUs = 2500, .freqHz = 50};
+Claw claw{.left = clawLeftServo, .right = clawRightServo, .leftOpenDeg = 267, .leftClosedDeg = 222,  // tilts the wrong way? closed on the other side of open
+          .rightOpenDeg   = 3,
+          .rightClosedDeg = 55};  // right is the left side
+
+// Arm: 1 servo on the chassis swings the claw (3 web buttons), gliding at degPerS so the cube stays put.
+ServoMotor armServo{.pin = 17, .rangeDeg = 270, .minUs = 500, .maxUs = 2500, .freqHz = 50};
+Arm arm{.servo    = armServo,
+        .upDeg    = 0,    // claw lifted / stowed (deg). The arm starts here at power-up. Tuned (servo test)
+        .scoreDeg = 65,   // claw over a goal to drop the cube (deg)
+        .downDeg  = 125,  // claw down at the floor (deg). Tuned (servo test)
+        .degPerS  = 90};  // glide speed (deg/s). Cube slips or arm jerks? lower. Too slow? raise
 
 // Sensors
-Beacon beacon{.pin = 19, .windowMs = 200, .lo25 = 20, .hi25 = 30, .lo662 = 600, .hi662 = 700, .confirm = 3};
+Beacon beacon{.pin = 19, .windowMs = 200, .lo25 = 18, .hi25 = 32, .lo662 = 600, .hi662 = 700, .confirm = 2};
 
 // Vives: two photodiodes at the robot's back corners. Raw readings; `pose` below turns them into x, y, heading.
-Vive viveLeft {.pin = 4,  .minCoord = 1000, .maxCoord = 8000, .printMs = 0};   // back-left
-Vive viveRight{.pin = 23, .minCoord = 1000, .maxCoord = 8000, .printMs = 0};   // back-right
+Vive viveLeft{.pin = 22, .minCoord = 1000, .maxCoord = 8000, .printMs = 500};    // back-left
+Vive viveRight{.pin = 23, .minCoord = 1000, .maxCoord = 8000, .printMs = 500};   // back-right
 
 // Pose: wheels predict, Vives correct (Kalman), slipping -> follow the Vives. Fill in the "measured" block; tune the rest only as problems show up.
 Pose pose{.viveLeft = viveLeft, .viveRight = viveRight, .leftEnc = leftEnc, .rightEnc = rightEnc,
           // ---- measured ----
-          .wheelDiameterMm = 60,       // drive wheel diameter (mm)
-          .countsPerOutputRev = 700,   // encoder spec: counts per gearbox output (wheel) turn (16 per motor turn)
-          .countsDivider = 4,          // spec counts every edge of both channels (4 per pulse); we count rising edges of 1 channel
-          .trackMm = 182.5,            // left tread center -> right tread center (mm)
-          .viveSpacingMm = 175,        // left Vive center -> right Vive center (mm)
-          .viveForwardMm = 0,          // Vives' midpoint -> axle center the robot turns around (mm); 0 = on the axle
-          .vivePerMm = 1.5,            // PLACEHOLDER: Mark distance redBottom->blueBottom (Vive units) / 3570.6 mm
-          .turnSign = 1,               // spin left but the map arrow turns right? -> -1
+          .wheelDiameterMm    = 60,     // drive wheel diameter (mm)
+          .countsPerOutputRev = 700,    // encoder spec: counts per gearbox output (wheel) turn (16 per motor turn)
+          .countsDivider      = 1,      // measured (motor test "r"): 700 of our edges = 1 wheel turn, so no divide
+          .trackMm            = 182.5,  // left tread center -> right tread center (mm)
+          .viveSpacingMm      = 175,    // left Vive center -> right Vive center (mm)
+          .viveForwardMm      = 0,      // Vives' midpoint -> axle center the robot turns around (mm); 0 = on the axle
+          .vivePerMm          = 1.5,    // PLACEHOLDER: Mark distance redBottom->blueBottom (Vive units) / 3570.6 mm
+          .turnSign           = 1,      // spin left but the map arrow turns right? -> -1
           // ---- tune only when a problem shows up ----
-          .wheelErrMm = 50,     // wheel drift per 1 m driven (mm). Bigger = trust Vives more. Pose lags/jumps on correction? raise
-          .wheelErrDeg = 20,    // wheel heading drift per 360 deg turned (deg). Same idea for the arrow's direction
-          .viveErrMm = 10,      // Vive noise (mm). Bigger = trust wheels more. Robot still but pose jitters? raise
-          .slipMm = 80,         // Vive this far from the estimate (mm) = suspicious. SLIPPING in normal driving? raise. Shoves missed? lower
-          .slipDeg = 15,        // same, for heading (deg)
-          .slipConfirm = 3,     // suspicious readings in a row = SLIPPING (fewer = Vive glitch, ignored). Glitches trigger it? raise
-          .agreeMm = 30,        // while slipping: wheels match Vives within this (mm) over checkMs = slip over. Never ends? raise
-          .checkMs = 500,       // while slipping: length of each wheels-vs-Vives comparison (ms)
-          .periodMs = 20, .printMs = 500};
+          .wheelErrMm  = 50,   // wheel drift per 1 m driven (mm). Bigger = trust Vives more. Pose lags/jumps on correction? raise
+          .wheelErrDeg = 20,   // wheel heading drift per 360 deg turned (deg). Same idea for the arrow's direction
+          .viveErrMm   = 10,   // Vive noise (mm). Bigger = trust wheels more. Robot still but pose jitters? raise
+          .slipMm      = 80,   // Vive this far from the estimate (mm) = suspicious. SLIPPING in normal driving? raise. Shoves missed? lower
+          .slipDeg     = 15,   // same, for heading (deg)
+          .slipConfirm = 3,    // suspicious readings in a row = SLIPPING (fewer = Vive glitch, ignored). Glitches trigger it? raise
+          .agreeMm     = 30,   // while slipping: wheels match Vives within this (mm) over checkMs = slip over. Never ends? raise
+          .checkMs     = 500,  // while slipping: length of each wheels-vs-Vives comparison (ms)
+          .periodMs    = 20,
+          .printMs     = 500};
 
 // Field map (Vive units), built from 4 corner Marks + the field's dimensions (mm).
 // Lighthouse moved? Re-Mark only the 4 corners (robot backed into each). Picture + field frame: field_map.h.
@@ -93,9 +103,7 @@ Autonomous autonomous{.drive = drive, .tof = tof,
 
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 40000, .address = 0x28, .periodMs = 500};
-WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep,
-                .claw = claw, .tof = tof, .autonomous = autonomous, .ssid = "Rocinante", .channel = 1,
-                .maxSpeed = 1350, .maxTurn = 1350, .checkMs = 10};
+WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep, .claw = claw, .arm = arm, .tof = tof, .autonomous = autonomous, .ssid = "Rocinante", .channel = 6, .maxSpeed = 1350, .maxTurn = 1350, .checkMs = 10};
 
 // =========================================================================
 
@@ -115,6 +123,8 @@ void setup() {
   clawLeftServo.begin();
   clawRightServo.begin();
   claw.begin();                                   // after its servos: open
+  armServo.begin();
+  arm.begin();  // after its servo: up
 }
 
 void loop() {
@@ -126,6 +136,7 @@ void loop() {
   viveRight.update();
   pose.update();                                  // wheels + Vives -> x, y, heading
   sweep.update();                                 // IR servo sweep (only while ON)
+  arm.update();                                   // arm glides toward up/down
   tophat.update();                                // 2 Hz: report packets, read health
 
   if (!tophat.alive()) drive.stop();              // 0 health -> must not move

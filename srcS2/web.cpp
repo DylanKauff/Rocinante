@@ -49,6 +49,16 @@ void WebControl::begin() {
     server.send(200, "text/plain", claw.closed ? "1" : "0");
   });
 
+  // "/arm?pos=up|score|down" -> arm glides to that position, reply with where it's going
+  server.on("/arm", [this] {
+    tophat.countPacket();
+    String where = server.arg("pos");
+    if (where == "up") arm.moveTo(ARM_UP);
+    else if (where == "score") arm.moveTo(ARM_SCORE);
+    else if (where == "down") arm.moveTo(ARM_DOWN);
+    server.send(200, "text/plain", arm.name());
+  });
+
   // "/beacon" -> beacon frequency
   server.on("/beacon", [this] {
     tophat.countPacket();

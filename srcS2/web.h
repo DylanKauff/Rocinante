@@ -1,6 +1,6 @@
 // Web control: the robot makes its own WiFi (open, no password) and serves a phone page.
 //   /  page    /cmd?v=..&w=..  drive (% speed, % turn; also ends autonomous)
-//   /servo?on=1|0  servo sweep    /claw?closed=1|0  claw    /auto?on=1|0  autonomous    /beacon    /status
+//   /servo?on=1|0  servo sweep    /claw?closed=1|0  claw    /arm?pos=up|score|down  arm    /auto?on=1|0  autonomous    /beacon    /status
 //   /map  field map (JSON)    /pose  robot pose for the map    /mark  same + printed to serial (for surveying)
 // Every request = 1 WiFi packet for the Top Hat.
 #pragma once
@@ -9,6 +9,7 @@
 #include "drive.h"
 #include "servo.h"
 #include "claw.h"
+#include "arm.h"
 #include "beacon.h"
 #include "pose.h"
 #include "field_map.h"
@@ -24,6 +25,7 @@ struct WebControl {
   FieldMap& field;         ///< Field map (drawn on the page).
   ServoSweep& sweep;       ///< Servo sweep (on/off button).
   Claw& claw;              ///< Claw (close/open button).
+  Arm& arm;                ///< Arm (up / score / down buttons).
   TofLink& tof;            ///< ToF distances (readout).
   Autonomous& autonomous;  ///< Autonomous (on/off button).
   const char* ssid;        ///< WiFi network name (open, no password).

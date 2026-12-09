@@ -45,65 +45,55 @@ uint16_t Vive510::yCoord(){
   return m_yCoord;
 }
 
-int Vive510::isKPulse(uint32_t pulsewidth){
-  if (pulsewidth < 75 || 
-      (pulsewidth > 85 && pulsewidth < 95) || 
-      (pulsewidth > 106 && pulsewidth < 117) ||
-      (pulsewidth > 127 && pulsewidth < 137) 
-  ) return false;
-  else return true;
+uint32_t Vive510::lastSweepUs(){
+  return m_lastSweepUs;
 }
 
-int Vive510::isJPulse(uint32_t pulsewidth){
-  if (pulsewidth < 75 || 
-      (pulsewidth > 85 && pulsewidth < 95) || 
-      (pulsewidth > 106 && pulsewidth < 117) ||
-      (pulsewidth > 127 && pulsewidth < 137) 
-  ) return true;
-  else return false;
+// EDITED (Rocinante): the sync flash width says which axis the next sweep is. Widths come in steps of ~10.5 us,
+// and even steps = J (y sweep), odd steps = K (x sweep). Our circuits measure ~66.5, 77, 87.5, 98 us
+// (testsS2/vive_test). The original bands had their edges at 75, 85, 95 us -- right on top of those -- so a
+// flash 1 us off got the wrong label and the sweep was stored as the wrong axis (x and y mixed up).
+// Now: round to the nearest step, so every edge sits halfway between two steps (~5 us margin each side).
+// Integer math only, in IRAM: this runs inside the interrupt, and a slow interrupt on one Vive pin delays the
+// other pin's timestamps (the flash hits both at once), stretching its widths.
+#define SYNC_FIRST_TENTHS 665   // measured width of the shortest sync flash (tenths of us)
+#define SYNC_STEP_TENTHS  105   // width added per step (tenths of us)
+
+static int IRAM_ATTR syncStep(uint32_t pulsewidth) {
+  int tenths = (int)pulsewidth * 10;
+  if (tenths <= SYNC_FIRST_TENTHS) return 0;
+  return (tenths - SYNC_FIRST_TENTHS + SYNC_STEP_TENTHS / 2) / SYNC_STEP_TENTHS;
 }
 
-// move checkflag to be backwards checking...think about whether tu link w/spuriuos
-void Vive510::processPulse() {
- // static int checkflag=0;
+int IRAM_ATTR Vive510::isKPulse(uint32_t pulsewidth){
+  return syncStep(pulsewidth) % 2 != 0;   // odd step = x sweep next
+}
 
-  if (m_lastFalling != m_usFalling) {
-    int pulsewidth = m_usFalling-m_usRising;
-    
-    if (pulsewidth > m_sweepWidth) {
-      if (pulsewidth > 140) { //pulse too long. bad pulse
-#ifdef VIVE_DEBUG2
-        ets_printf("P%d Spur %d width:%d \n",m_pin,m_spurious,pulsewidth);
-#endif
-        m_pulseType = 0;
-      }
-      else if (isKPulse(pulsewidth)) {
-        m_pulseType = KTYPE;
-#ifdef VIVE_DEBUG
-  ets_printf("\nKPin%d width=%d ", m_pin, pulsewidth);
-#endif
-      } 
-      else if (isJPulse(pulsewidth)) {
-        m_pulseType = JTYPE;
-#ifdef VIVE_DEBUG
-  ets_printf("\tJPin%d width=%d", m_pin, pulsewidth);
-#endif
-      }
-    }
-    else { // x sweep or y sweep
-#ifdef VIVE_DEBUG
-      ets_printf("Pin%d:%d  r=%d", m_pin,pulsewidth,m_usRising-m_lastFalling);
-#endif
-      if (m_pulseType == JTYPE)  m_yCoord = m_usRising-m_lastFalling;
-      if (m_pulseType == KTYPE)  m_xCoord = m_usRising-m_lastFalling;
-      
-       m_spurious = 0;
-    }
-    
-    if (m_spurious++ > 60) m_vivestatus=VIVE_SYNC_ONLY; 
-    
-    m_lastFalling = m_usFalling;
+int IRAM_ATTR Vive510::isJPulse(uint32_t pulsewidth){
+  return syncStep(pulsewidth) % 2 == 0;   // even step = y sweep next
+}
+
+// EDITED (Rocinante): each sweep is timed from the end of the sync flash before it (not from whatever pulse came
+// last), and each flash's x/y label is used for ONE sweep only. Before, an extra pulse (reflection, glitch) could
+// shift the timing or reuse the label, so a sweep got stored as the wrong axis (x and y mixed up).
+void IRAM_ATTR Vive510::processPulse() {
+  if (m_lastFalling == m_usFalling) return;   // no new pulse ended
+  m_lastFalling = m_usFalling;
+  int pulsewidth = m_usFalling - m_usRising;
+
+  if (pulsewidth > m_sweepWidth) {   // sync flash: remember its label + when it ended
+    if (pulsewidth > 140) m_pulseType = 0;   // too long: bad pulse
+    else m_pulseType = isKPulse(pulsewidth) ? KTYPE : JTYPE;
+    m_flashFalling = m_usFalling;
+  } else {                           // sweep: time since the flash = the coordinate
+    uint32_t coord = m_usRising - m_flashFalling;
+    if (m_pulseType == JTYPE) m_yCoord = coord;
+    if (m_pulseType == KTYPE) m_xCoord = coord;
+    if (m_pulseType != 0) m_lastSweepUs = m_usRising;
+    m_pulseType = 0;   // label used up: a second sweep before the next flash is ignored
+    m_spurious = 0;
   }
+  if (m_spurious++ > 60) m_vivestatus = VIVE_SYNC_ONLY;
 }
 
 void Vive510::start() {

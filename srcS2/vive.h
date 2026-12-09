@@ -9,6 +9,7 @@ struct Vive {
   uint16_t minCoord;       ///< Lowest valid x/y (smaller = 0, not valid).
   uint16_t maxCoord;       ///< Highest valid x/y (larger = 0, not valid).
   unsigned long printMs;   ///< Print "x .. y .." to serial every printMs (ms). 0 = off.
+  unsigned long staleMs = 50;   ///< No new sweep for this long (ms) = blocked, not valid. (sweeps come every ~8 ms)
 
   uint16_t x = 0, y = 0;   // result: filtered position (raw Vive units), 0 = not valid
 
