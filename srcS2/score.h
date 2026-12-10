@@ -1,12 +1,13 @@
 // Score: drop the cube in OUR team's goal (web buttons + team button), start to finish on its own.
 // Moves and turns exactly like Go-to (its speed, maxTurn, aimDeg, turnGain), so tune Go-to first.
 //
-// LOW goal (opening in the end wall):
-//   GO_SPOT   arm UP, Go-to our low goal spot (redLowSpot / blueLowSpot: Vive coordinates you read on the field)
-//   FACE      turn in place until facing the end wall square on (within Go-to's aimDeg)
-//   ARM       arm to SCORE, wait until it's there
-//   DRIVE_IN  straight forward (holding that heading) until the front ToF reads lowTofMm, or the reading drops out
-//             right at the wall, or 3 s (pushed against it = there)
+// LOW goal (opening in the end wall). Two points you read off the Vive on the field, on a straight line into the goal:
+//      end wall ┃◀━━━━━━━━ B ━━━━━━━━━━━━━━ A
+//   GO_A      arm UP, Go-to A (out in front of the goal)
+//   GO_B      Go-to B (close to the goal). This trip starts at A, so it drives the line A -> B: lined up with the goal
+//   ARM       arm to SCORE, wait until it's there (robot stopped at B)
+//   DRIVE_IN  B -> C: straight on in the direction A -> B until it hits the wall: the front ToF reads lowTofMm,
+//             or the reading drops out right at the wall, or 3 s (pushed against it = there)
 //   RELEASE   claw opens HALF (a full open can catch). Done: it stays there, no backing up.
 //
 // HIGH goal (basket on the platform's edge, next to the top of the ramp): up our ramp, drop it over the edge
@@ -31,7 +32,7 @@
 #include "tof_link.h"
 
 enum GoalType { LOW_GOAL, HIGH_GOAL };
-enum ScoreStep { SCORE_IDLE, GO_SPOT, GO_RAMP, FACE, CLIMB, ARM, DRIVE_IN, RELEASE };
+enum ScoreStep { SCORE_IDLE, GO_A, GO_B, GO_RAMP, FACE, CLIMB, ARM, DRIVE_IN, RELEASE };
 
 struct Score {
   DiffDrive& drive;
@@ -44,8 +45,10 @@ struct Score {
   TofLink& tof;       ///< Front ToF: stops at the low goal wall.
 
   // ---- low goal ----
-  MapPoint redLowSpot;    ///< Red low goal: Go-to here, then face the wall and drive straight in (Vive units).
-  MapPoint blueLowSpot;   ///< Blue low goal: same.
+  MapPoint redLowA;       ///< Red low goal, point A: out in front of the goal (Vive units).
+  MapPoint redLowB;       ///< Red low goal, point B: close to the goal, on the straight line from A into it (Vive units).
+  MapPoint blueLowA;      ///< Blue low goal, point A.
+  MapPoint blueLowB;      ///< Blue low goal, point B.
   float lowTofMm;         ///< Drive in until the front ToF reads this (mm). Hits the wall too hard? raise.
   // ---- high goal ----
   float rampBottomMm;     ///< Wait this far before the foot of our ramp (mm), then face up it.
@@ -58,7 +61,8 @@ struct Score {
   const char* goalName = "";
   float gx = 0, gy = 0;          // goal center (Vive units)
   float nx = 0, ny = 0;          // unit direction from the goal line out onto the floor
-  float faceAngle = 0;           // heading to face (rad)
+  float faceAngle = 0;           // heading to face / hold (rad)
+  MapPoint lowA = {0, 0}, lowB = {0, 0};   // this run's low goal points
   MapPoint rampBottom = {0, 0}, platformSpot = {0, 0};   // high goal: ramp foot + top (Vive units)
   bool climbLeftWall = false;    // the top wall is on the robot's left going up (red ramp)
   bool climbed = false;          // high goal: already up the ramp (the next FACE is toward the edge)

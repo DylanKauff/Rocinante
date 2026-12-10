@@ -13,7 +13,7 @@ String WebControl::poseText() {
   return String(pose.valid ? 1 : 0) + "," + String((int)pose.x) + "," + String((int)pose.y) + "," +
          String((int)pose.headingDeg()) + "," + String(pose.viveLeft.x) + "," + String(pose.viveLeft.y) + "," +
          String(pose.viveRight.x) + "," + String(pose.viveRight.y) + "," + zoneName(field.zoneAt(pose.x, pose.y)) +
-         "," + String(pose.slipping ? 1 : 0) + "," + String((int)pose.viveSpacing) + "," + String((int)pose.errMm());
+         ",0," + String((int)pose.viveSpacing) + ",0";   // (old slipping / error fields: always 0 now)
 }
 
 void WebControl::begin() {

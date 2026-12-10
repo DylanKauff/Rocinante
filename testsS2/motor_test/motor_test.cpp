@@ -4,7 +4,7 @@
 // Type in the monitor, then Enter:
 //   d   direction test: each wheel forward 2 s, then backward 2 s, prints encoder edges seen
 //   r   one-rotation test: each wheel turns until it has counted ONE wheel turn's worth of edges
-//       (countsPerOutputRev / countsDivider from main.cpp = 700 / 4 = 175), then stops
+//       (EDGES_PER_TURN = 700, measured), then stops
 //
 // Direction test:
 //   "FORWARD" but the wheel spins backward?  swap in1/in2 of that Motor in srcS2/main.cpp.
@@ -68,12 +68,14 @@ void oneTurn(const char* name, Motor& motor, Encoder& enc, uint32_t edges) {
   delay(REST_MS);
 }
 
+const uint32_t EDGES_PER_TURN = 700;   // measured: 700 encoder edges = 1 wheel turn
+
 void setup() {
   Serial.begin(115200);
   delay(500);
   drive.begin();   // motors + encoders only: no WiFi, no other robot parts
-  Serial.printf("\nMotor test. Robot on a stand! d = direction test, r = one-rotation test (%.0f / %.0f = %.0f edges per turn)\n",
-                pose.countsPerOutputRev, pose.countsDivider, pose.countsPerOutputRev / pose.countsDivider);
+  Serial.printf("\nMotor test. Robot on a stand! d = direction test, r = one-rotation test (%lu edges per turn)\n",
+                (unsigned long)EDGES_PER_TURN);
 }
 
 void loop() {
@@ -86,7 +88,7 @@ void loop() {
     runStep("RIGHT", rightMotor, rightEnc, POWER);
     runStep("RIGHT", rightMotor, rightEnc, -POWER);
   } else if (cmd == "r") {
-    uint32_t edges = pose.countsPerOutputRev / pose.countsDivider + 0.5;
+    uint32_t edges = EDGES_PER_TURN;
     oneTurn("LEFT", leftMotor, leftEnc, edges);
     oneTurn("RIGHT", rightMotor, rightEnc, edges);
   } else {

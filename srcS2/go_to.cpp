@@ -40,10 +40,20 @@ void GoTo::update() {
     return;
   }
 
+  // ---- the line: from where this trip started to the target ----
+  float vpm = pose.vivePerMm;
+  float lx = targetX - startX, ly = targetY - startY;
+  float len = hypot(lx, ly);
+  float ux = len > 1 ? lx / len : 1, uy = len > 1 ? ly / len : 0;   // unit direction along the line
+  float along = (pose.x - startX) * ux + (pose.y - startY) * uy;    // how far along the line (Vive units)
+  float side  = (pose.x - startX) * uy - (pose.y - startY) * ux;    // how far off it (Vive units, + = right)
+  float leftMm = (len - along) / vpm;                                // still to go, along the line (mm)
+
   float dist = distanceMm();
-  if (dist < arriveNow) {
+  if (dist < arriveNow || leftMm < arriveNow) {   // close, or reached the end of the line (even if a bit to the side)
     stop();
-    Serial.printf("goto  ARRIVED at x %.0f y %.0f (%.0f mm off)\n", pose.x, pose.y, dist);
+    Serial.printf("goto  ARRIVED at x %.0f y %.0f (%.0f mm off the target, %.0f mm off the line)\n", pose.x, pose.y,
+                  dist, side / vpm);
     return;
   }
 
@@ -64,19 +74,22 @@ void GoTo::update() {
     }
   }
 
-  // heading error: + = target is to the left (radians, -pi..pi)
-  float aim = atan2(targetY - pose.y, targetX - pose.x);
+  // aim at a point ON THE LINE, lookaheadMm ahead of where we are along it (not at the target itself):
+  // on the line -> points along the line.  Off to the side -> angles back toward the line, gently.
+  // The aim point is always lookaheadMm ahead, so it never swings around near the end (no circling).
+  float aheadX = startX + ux * (along + lookaheadMm * vpm);
+  float aheadY = startY + uy * (along + lookaheadMm * vpm);
+  float aim = atan2(aheadY - pose.y, aheadX - pose.x);
+  // heading error: + = need to turn left (radians, -pi..pi)
   float error = atan2(sin(aim - pose.theta), cos(aim - pose.theta));
 
   float errDeg = degrees(error);
 
-  // switch steps: aimed well enough -> drive; knocked far off while driving -> aim again
+  // AIM only once, at the start: within aimDeg -> drive, and never turn in place again this trip
   if (aiming && fabs(errDeg) < aimDeg) aiming = false;
-  // (never re-aim within slowMm: up close a few mm of Vive noise swings the direction a lot -> twitching)
-  else if (!aiming && fabs(errDeg) > 2 * aimDeg && dist > slowMm) aiming = true;
 
   // ---- obstacle ahead while driving? go around it ----
-  if (!aiming && avoidNow && obstacleMm > 0 && dist > obstacleMm + 150 && tof.fresh() && tof.front != 0 &&
+  if (!aiming && avoidNow && obstacleMm > 0 && leftMm > obstacleMm + 150 && tof.fresh() && tof.front != 0 &&
       tof.front < obstacleMm) {
     following = true;
     hitX = pose.x;
@@ -93,7 +106,7 @@ void GoTo::update() {
     v = 0;                                          // 1. AIM: stand still,
     turn = errDeg > 0 ? maxTurn : -maxTurn;         //    turn hard toward the target
   } else {
-    v = speed * min(1.0f, dist / slowMm);           // 2. DRIVE: straight at it, slowing near the end,
+    v = speed;                                      // 2. DRIVE: along the line at full speed (no slowing down),
     turn = constrain(turnGain * errDeg, -maxTurn, maxTurn);   // small corrections only
   }
   // turnSign: if the Vive's axes are mirrored, a left turn makes theta go down, so steer the other way
@@ -102,7 +115,7 @@ void GoTo::update() {
 
   if (millis() - lastPrint >= 200) {
     lastPrint = millis();
-    Serial.printf("goto  %s  dist %4.0f mm  error %+4.0f deg  speed %4.0f  turn %+4.0f\n",
-                  aiming ? "AIM  " : "DRIVE", dist, errDeg, v, turn);
+    Serial.printf("goto  %s  to go %4.0f mm  off line %+4.0f mm  error %+4.0f deg  speed %4.0f  turn %+4.0f\n",
+                  aiming ? "AIM  " : "DRIVE", leftMm, side / vpm, errDeg, v, turn);
   }
 }

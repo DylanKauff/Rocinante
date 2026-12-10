@@ -281,8 +281,8 @@ function showPose(t){
   pose = {valid: v[0] === '1', x: +v[1], y: +v[2], deg: +v[3], lx: +v[4], ly: +v[5], rx: +v[6], ry: +v[7],
           zone: v[8], slip: v[9] === '1', spacing: v[10], err: v[11]};
   $('zone').textContent = !pose.valid ? 'waiting for both Vives' : pose.zone + (pose.slip ? '  SLIPPING' : '');
-  $('poseText').textContent = 'x ' + pose.x + '  y ' + pose.y + '  heading ' + pose.deg + '°  ±' + pose.err +
-                              ' mm   |  Vive spacing ' + pose.spacing;
+  $('poseText').textContent = 'x ' + pose.x + '  y ' + pose.y + '  heading ' + pose.deg +
+                              '°   |  Vive spacing ' + pose.spacing;
   drawMap();
 }
 

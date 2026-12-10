@@ -57,30 +57,13 @@ Beacon beacon{.pin = 19, .windowMs = 200, .lo25 = 18, .hi25 = 32, .lo662 = 600, 
 Vive viveLeft{.pin = 22, .minCoord = 1000, .maxCoord = 8000, .printMs = 500};    // back-left
 Vive viveRight{.pin = 23, .minCoord = 1000, .maxCoord = 8000, .printMs = 500};   // back-right
 
-// Pose: wheels predict, Vives correct (Kalman), slipping -> follow the Vives. Fill in the "measured" block; tune the rest only as problems show up.
-Pose pose{.viveLeft = viveLeft, .viveRight = viveRight, .leftEnc = leftEnc, .rightEnc = rightEnc,
-          // ---- measured ----
-          .wheelDiameterMm    = 60,     // drive wheel diameter (mm)
-          .countsPerOutputRev = 700,    // encoder spec: counts per gearbox output (wheel) turn (16 per motor turn)
-          .countsDivider      = 1,      // measured (motor test "r"): 700 of our edges = 1 wheel turn, so no divide
-          .trackMm            = 274,    // EFFECTIVE track (mm): 182.5 real x ~1.5 for the front wheels skidding. Calibrate:
-                                        // spin 360 under the Vive, pose print "turned wheels A vive B" -> trackMm x A/B
-          .viveSpacingMm      = 175,    // left Vive center -> right Vive center (mm)
-          .viveForwardMm      = 44,     // Vives' midpoint -> point the robot pivots around (mm). Skid: between the rear axle (0)
-                                        // and front wheels (88.9). Spin + Refresh: map dot circles? adjust until it stays put
-          .vivePerMm          = 1.5,    // measured: 900 mm = ~1350 Vive units
-          .turnSign           = 1,      // spin left but the map arrow turns right? -> -1
-          // ---- tune only when a problem shows up ----
-          .wheelErrMm  = 50,   // wheel drift per 1 m driven (mm). Bigger = trust Vives more. Pose lags/jumps on correction? raise
-          .wheelErrDeg = 60,   // wheel heading drift per 360 deg turned (deg). Same idea for the arrow's direction
-          .viveErrMm   = 10,   // Vive noise (mm). Bigger = trust wheels more. Robot still but pose jitters? raise
-          .slipMm      = 80,   // Vive this far from the estimate (mm) = suspicious. SLIPPING in normal driving? raise. Shoves missed? lower
-          .slipDeg     = 15,   // same, for heading (deg)
-          .slipConfirm = 3,    // suspicious readings in a row = SLIPPING (fewer = Vive glitch, ignored). Glitches trigger it? raise
-          .agreeMm     = 30,   // while slipping: wheels match Vives within this (mm) over checkMs = slip over. Never ends? raise
-          .checkMs     = 500,  // while slipping: length of each wheels-vs-Vives comparison (ms)
-          .periodMs    = 20,
-          .printMs     = 500};
+// Pose: straight from the two Vives (no wheels, no filter blending): position + heading
+Pose pose{.viveLeft = viveLeft, .viveRight = viveRight,
+          .viveForwardMm = 44,    // Vives' midpoint -> point the robot pivots around (mm). Spin in place + Refresh:
+                                  // the map dot circles? adjust until it stays put
+          .vivePerMm     = 1.5,   // measured: 900 mm = ~1350 Vive units
+          .turnSign      = 1,     // spin left but the map arrow turns right? -> -1
+          .printMs       = 500};
 
 // Field map (Vive units), built from 4 corner Marks + the field's dimensions (mm).
 // Lighthouse moved? Re-Mark only the 4 corners (robot backed into each). Picture + field frame: field_map.h.
@@ -109,30 +92,33 @@ Autonomous autonomous{.drive = drive, .tof = tof,
 // Go to a Vive coordinate typed on the web page (uses the pose above)
 GoTo goTo{.drive = drive, .pose = pose, .tof = tof, .wall = autonomous,
           .speed    = 2000,  // forward speed far from the target (counts/s)
-          .turnGain = 15,     // turn per degree off target (counts/s per deg). Wiggles? lower. Turns lazily? raise
+          .turnGain = 15,    // turn per degree off target (counts/s per deg). Wiggles? lower. Turns lazily? raise
           .maxTurn  = 1500,  // cap on turning (counts/s). Skid steer needs more push to turn. Turns stall? raise
-          .aimDeg   = 15,    // turn in place first until facing the target within this, then drive straight (deg).
+          .aimDeg   = 20,    // turn in place first until facing the target within this, then drive straight (deg).
                              // Overshoots the aim back and forth? raise, or lower maxTurn
-          .slowMm   = 500,   // start slowing this far from the target (mm)
-          .arriveMm = 150,
+          .arriveMm = 25,   // this close to the target (or the end of the line) = arrived, stop (mm)
+          .lookaheadMm = 150,  // follow the line by aiming this far ahead on it (mm). Weaves across it? raise.
+                               // Gets back onto the line too slowly? lower
           // obstacles (Bug 2): front ToF sees something -> walk around it with the wall following, keeping it on the right
           .obstacleMm    = 250,     // front ToF closer than this while driving = obstacle (mm). 0 = off. False alarms? lower
           .leaveLineMm   = 80,      // back within this of the straight line to the target (mm) ...
           .leaveCloserMm = 150,     // ... and this much closer than where it hit = leave the obstacle (mm)
-          .followMs      = 20000};  // following an obstacle longer than this = give up, stop (ms)  // this close = arrived, stop (mm). Roughly there is enough. Circles the target? raise
+          .followMs      = 20000};  // following an obstacle longer than this = give up, stop (ms)
 
 // Score: web buttons + team (always our color). Low: line up, straight in. High: wall-follow up our ramp, drop over the edge
 Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .field = field, .arm = arm, .claw = claw, .tof = tof,
             // moves + turns with Go-to's settings above: tune Go-to first
-            // ---- low goal: Go-to the spot, face the wall, drive straight in, open half ----
-            .redLowSpot    = {5680, 3800},   // red low goal spot (Vive units)
-            .blueLowSpot   = {2070, 3800},   // blue low goal spot (Vive units)
-            .lowTofMm      = 10,     // drive in until the front ToF reads this (mm). Hits the wall too hard? raise
+            // ---- low goal: Go-to A, Go-to B (lines up), arm to score, straight on until the wall, open half ----
+            .redLowA       = {5680, 3800},   // PLACEHOLDER: red low goal, A = out in front of the goal (Vive units)
+            .redLowB       = {5900, 3800},   // PLACEHOLDER: red low goal, B = close to it, straight line from A into it
+            .blueLowA      = {2070, 3800},   // PLACEHOLDER: blue low goal, A
+            .blueLowB      = {1850, 3800},   // PLACEHOLDER: blue low goal, B
+            .lowTofMm    = 10,            // drive in until the front ToF reads this (mm). Hits the wall too hard? raise
             // ---- high goal: up our ramp, face the edge, creep to it, open ----
             .rampBottomMm  = 200,    // wait this far before the foot of the ramp (mm)
             .platformInMm  = 250,    // stop climbing level with the basket, this far in from the edge (mm)
             .highContactMm = 200,    // PLACEHOLDER: robot center -> platform edge, claw over the basket. Too small = falls off!
-            .edgeSpeed     = 500};   // creeping speed toward the platform edge (counts/s) // a navigation step longer than this = give up, stop (ms) // a navigation step longer than this = give up, stop (ms)
+            .edgeSpeed     = 1000};  // creeping speed toward the platform edge (counts/s) // a navigation step longer than this = give up, stop (ms) // a navigation step longer than this = give up, stop (ms)
 
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 20000, .address = 0x28, .periodMs = 500};
@@ -169,7 +155,7 @@ void loop() {
   beacon.update();                                // classify IR frequency
   viveLeft.update();                              // raw Vive readings
   viveRight.update();
-  pose.update();                                  // wheels + Vives -> x, y, heading
+  pose.update();                                  // Vives -> x, y, heading
   sweep.update();                                 // IR servo sweep (only while ON)
   arm.update();                                   // arm glides toward up/down
   tophat.update();                                // 2 Hz: report packets, read health

@@ -9,7 +9,8 @@ static float wrapAngle(float a) { return atan2(sin(a), cos(a)); }   // -pi..pi
 
 const char* Score::stepName() {
   switch (step) {
-    case GO_SPOT:  return "going to the spot";
+    case GO_A:     return "going to A";
+    case GO_B:     return "going to B (lining up)";
     case GO_RAMP:  return "going to the ramp";
     case FACE:     return "turning to face";
     case CLIMB:    return "climbing the ramp";
@@ -57,9 +58,10 @@ bool Score::start(GoalType type, bool red) {
   arm.moveTo(ARM_UP);   // up while driving
 
   if (type == LOW_GOAL) {
-    MapPoint spot = red ? redLowSpot : blueLowSpot;
-    goTo.start(spot.x, spot.y);
-    goToStep(GO_SPOT);
+    lowA = red ? redLowA : blueLowA;
+    lowB = red ? redLowB : blueLowB;
+    goTo.start(lowA.x, lowA.y);
+    goToStep(GO_A);
   } else {
     // ramp points in field mm (red side; blue mirrored end to end) -> Vive units
     float L = field.lengthMm, W = field.widthMm;
@@ -97,9 +99,18 @@ void Score::update() {
   float errDeg = degrees(wrapAngle(faceAngle - pose.theta));   // + = need to turn left
 
   switch (step) {
-    case GO_SPOT:   // Go-to drives; when it arrives, face the end wall
+    case GO_A:      // Go-to A; when it arrives, Go-to B (that trip's line runs A -> B, straight at the goal)
       if (goTo.running()) return;
-      face(atan2(-ny, -nx));
+      goTo.start(lowB.x, lowB.y);
+      goToStep(GO_B);
+      return;
+
+    case GO_B:      // at B: stop, arm to score; then keep going the direction A -> B
+      if (goTo.running()) return;
+      drive.stop();
+      faceAngle = atan2(lowB.y - lowA.y, lowB.x - lowA.x);
+      arm.moveTo(ARM_SCORE);
+      goToStep(ARM);
       return;
 
     case GO_RAMP:   // Go-to drives; when it arrives, face up the ramp
