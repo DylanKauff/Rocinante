@@ -123,31 +123,16 @@ GoTo goTo{.drive = drive, .pose = pose, .tof = tof, .wall = autonomous,
 
 // Score: web buttons + team (always our color). Low: line up, straight in. High: wall-follow up our ramp, drop over the edge
 Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .field = field, .arm = arm, .claw = claw, .tof = tof,
-            .redLowSpot    = {5680, 3800},   // red low goal: Go-to here, face the wall, drive straight in (Vive units)
-            .blueLowSpot   = {2270, 3800},   // PLACEHOLDER (red spot mirrored): read it on the field like the red one
-            .startArriveMm = 50,     // must reach the low goal spot within this (mm): lined up with the opening.
-                                     // Circles the start point / gives up there? raise
-            .rampBottomMm  = 200,    // high goal: wait this far before the foot of our ramp (mm), then face up it
-            .platformInMm  = 250,    // high goal: spot on the platform beside the basket, this far in from the edge (mm).
-                                     // Climbing stops once it's as far up the ramp as this spot
-            .alignDeg      = 6,      // facing the goal within this = lined up (deg)
-            .alignTurn     = 600,    // max turn while squaring / driving in (counts/s). Squaring stalls? raise
-            .holdGain      = 15,     // turn per degree off (counts/s per deg). Weaves driving in? lower
-            .squareMs      = 3000,   // give up squaring after this and drive in anyway (ms)
-            .pauseMs       = 300,    // stand still after squaring, then re-check the heading (ms)
-            .driveSpeed    = 800,    // speed driving straight in (counts/s)
-            .lowContactMm  = 200,    // BACKUP (ToF sees nothing): robot center -> goal opening, claw at the low goal (mm)
-            .highContactMm = 200,    // PLACEHOLDER: robot center -> platform edge, arm DOWN with the claw over the basket
-                                     // (mm). Robot on the platform, creeping toward the edge. Too small = drives off it!
-            .lowTofMm      = 10,     // drive in until the front ToF reads this (mm): basically touching. The VL53L0X can't
-                                     // measure under ~30, so it really stops when the reading drops out at the wall,
-                                     // or after driveInMs pushing against it. 0 = use Vive
-            .highTofMm     = 0,      // high goal: front ToF reading at the basket (mm). 0 = use Vive (highContactMm)
-            .driveInMs     = 3000,   // drive in at most this long (ms): pressed against the goal = there
-            .settleMs      = 400,    // pause after the arm arrives and after the claw opens (ms)
-            .backMm        = 150,    // back out this far after dropping (mm)
-            .backSpeed     = 450,    // backing speed (counts/s)
-            .stepMs        = 15000}; // a navigation step longer than this = give up, stop (ms) // a navigation step longer than this = give up, stop (ms)
+            // moves + turns with Go-to's settings above: tune Go-to first
+            // ---- low goal: Go-to the spot, face the wall, drive straight in, open half ----
+            .redLowSpot    = {5680, 3800},   // red low goal spot (Vive units)
+            .blueLowSpot   = {2070, 3800},   // blue low goal spot (Vive units)
+            .lowTofMm      = 10,     // drive in until the front ToF reads this (mm). Hits the wall too hard? raise
+            // ---- high goal: up our ramp, face the edge, creep to it, open ----
+            .rampBottomMm  = 200,    // wait this far before the foot of the ramp (mm)
+            .platformInMm  = 250,    // stop climbing level with the basket, this far in from the edge (mm)
+            .highContactMm = 200,    // PLACEHOLDER: robot center -> platform edge, claw over the basket. Too small = falls off!
+            .edgeSpeed     = 500};   // creeping speed toward the platform edge (counts/s) // a navigation step longer than this = give up, stop (ms) // a navigation step longer than this = give up, stop (ms)
 
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 20000, .address = 0x28, .periodMs = 500};
