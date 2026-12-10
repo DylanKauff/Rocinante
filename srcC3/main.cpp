@@ -1,5 +1,6 @@
 // ESP32-C3 program: 3x VL53L0X ToF (left, front, right) on one I2C bus.
-// Every ~100 ms: read all three, print them, and send them to the robot over ESP-NOW (wireless).
+// Nonstop (~100 ms per round): read all three, smooth each with a median of its last SAMPLES readings,
+// print them, and send the smoothed values to the robot over ESP-NOW (wireless).
 // Run:  pio run -e c3 -t upload -t monitor
 // Wiring: SDA 6, SCL 7, XSHUT left = GPIO 4, front = GPIO 8, right = GPIO 10.
 // All sensors start at address 0x29, so they're turned on one at a time and moved to 0x30 / 0x31 / 0x32.
@@ -18,6 +19,7 @@ constexpr int XSHUT_LEFT  = 4;    // swapped with front: the sensor on GPIO 8 fa
 constexpr int XSHUT_FRONT = 8;
 constexpr int XSHUT_RIGHT = 10;
 constexpr uint16_t MAX_MM = 2000;   // readings past this (or timeouts) are sent as 0 = nothing seen
+constexpr int SAMPLES = 5;          // readings per sensor for the median (odd: 3, 5, 7). 1 = no smoothing. Laggy? lower
 
 /// The robot's WiFi channel. Must match `.channel` of `web` in srcS2/main.cpp.
 constexpr int ROBOT_WIFI_CHANNEL = 6;
@@ -44,6 +46,40 @@ bool startSensor(VL53L0X& sensor, int xshutPin, uint8_t address, const char* nam
   sensor.setAddress(address);
   return true;
 }
+
+/// Smooths one sensor with a MEDIAN: keeps its last SAMPLES readings, sorts them, and returns the middle one.
+/// One or two wild readings out of 5 end up at the ends of the sorted list, so they never get through.
+/// A reading of 0 means "nothing seen": if half or more of the readings are 0 the result is 0,
+/// otherwise the 0s are treated as glitches and the median is taken of the real readings only.
+struct TofFilter {
+  uint16_t hist[SAMPLES] = {0};
+  int count = 0;   // readings stored so far (up to SAMPLES)
+  int next = 0;    // where the next reading goes
+
+  uint16_t add(uint16_t mm) {
+    // store it (the oldest reading gets overwritten once the history is full)
+    hist[next] = mm;
+    next = (next + 1) % SAMPLES;
+    if (count < SAMPLES) count++;
+
+    // collect the real readings (not 0)
+    uint16_t vals[SAMPLES];
+    int n = 0;
+    for (int i = 0; i < count; i++)
+      if (hist[i] != 0) vals[n++] = hist[i];
+    if (n * 2 <= count) return 0;   // half or more are 0: really nothing there
+
+    // sort them, smallest first (insertion sort: fine for 5 numbers)
+    for (int i = 1; i < n; i++) {
+      uint16_t v = vals[i];
+      int j = i - 1;
+      while (j >= 0 && vals[j] > v) { vals[j + 1] = vals[j]; j--; }
+      vals[j + 1] = v;
+    }
+    return vals[n / 2];   // the middle one
+  }
+};
+TofFilter leftFilter, frontFilter, rightFilter;
 
 // One distance in mm, or 0 if the sensor is missing, timed out, or sees nothing in range.
 uint16_t readMm(VL53L0X& sensor, bool ok) {
@@ -85,13 +121,13 @@ void setup() {
 void loop() {
   // one sensor at a time so their IR pulses don't confuse each other
   TofPacket packet;
-  packet.left  = readMm(leftSensor, leftOk);
-  packet.front = readMm(frontSensor, frontOk);
-  packet.right = readMm(rightSensor, rightOk);
+  packet.left  = leftFilter.add(readMm(leftSensor, leftOk));
+  packet.front = frontFilter.add(readMm(frontSensor, frontOk));
+  packet.right = rightFilter.add(readMm(rightSensor, rightOk));
 
   esp_err_t sent = esp_now_send(BROADCAST, (const uint8_t*)&packet, sizeof(packet));
 
   Serial.printf("L %4u  F %4u  R %4u  %s\n", packet.left, packet.front, packet.right,
                 sent == ESP_OK ? "sent" : "SEND FAILED");
-  delay(50);
+  // no delay: the next round starts right away (the three readings already take ~100 ms)
 }

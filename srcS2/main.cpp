@@ -66,16 +66,16 @@ Pose pose{.viveLeft = viveLeft, .viveRight = viveRight, .leftEnc = leftEnc, .rig
           .trackMm            = 274,    // EFFECTIVE track (mm): 182.5 real x ~1.5 for the front wheels skidding. Calibrate:
                                         // spin 360 under the Vive, pose print "turned wheels A vive B" -> trackMm x A/B
           .viveSpacingMm      = 175,    // left Vive center -> right Vive center (mm)
-          .viveForwardMm      = 44,     // Vives' midpoint -> point the robot pivots around (mm). Skid: between the rear axle (0)
+          .viveForwardMm      = 20,     // Vives' midpoint -> point the robot pivots around (mm). Skid: between the rear axle (0)
                                         // and front wheels (88.9). Spin + Refresh: map dot circles? adjust until it stays put
-          .vivePerMm          = 1.5,    // PLACEHOLDER: Mark distance redBottom->blueBottom (Vive units) / 3570.6 mm
+          .vivePerMm          = 1.5,    // measured: 900 mm = ~1350 Vive units
           .turnSign           = 1,      // spin left but the map arrow turns right? -> -1
           // ---- tune only when a problem shows up ----
           .wheelErrMm  = 50,   // wheel drift per 1 m driven (mm). Bigger = trust Vives more. Pose lags/jumps on correction? raise
-          .wheelErrDeg = 60,   // wheel heading drift per 360 deg turned (deg). Same idea for the arrow's direction
-          .viveErrMm   = 10,   // Vive noise (mm). Bigger = trust wheels more. Robot still but pose jitters? raise
+          .wheelErrDeg = 45,   // wheel heading drift per 360 deg turned (deg). Same idea for the arrow's direction
+          .viveErrMm   = 15,   // Vive noise (mm). Bigger = trust wheels more. Robot still but pose jitters? raise
           .slipMm      = 80,   // Vive this far from the estimate (mm) = suspicious. SLIPPING in normal driving? raise. Shoves missed? lower
-          .slipDeg     = 15,   // same, for heading (deg)
+          .slipDeg     = 20,   // same, for heading (deg)
           .slipConfirm = 3,    // suspicious readings in a row = SLIPPING (fewer = Vive glitch, ignored). Glitches trigger it? raise
           .agreeMm     = 30,   // while slipping: wheels match Vives within this (mm) over checkMs = slip over. Never ends? raise
           .checkMs     = 500,  // while slipping: length of each wheels-vs-Vives comparison (ms)
@@ -108,13 +108,13 @@ Autonomous autonomous{.drive = drive, .tof = tof,
 
 // Go to a Vive coordinate typed on the web page (uses the pose above)
 GoTo goTo{.drive = drive, .pose = pose,
-          .speed    = 350,   // forward speed far from the target (counts/s)
-          .turnGain = 4,     // turn per degree off target (counts/s per deg). Wiggles? lower. Turns lazily? raise
-          .maxTurn  = 250,   // cap on turning (counts/s). Skid steer needs more push to turn. Turns stall? raise
-          .minSpeed = 250,   // always roll forward at least this while turning (counts/s). = maxTurn: inner wheel stops,
-                             // robot arcs around it instead of a skid spin. Swings too wide? lower (inner wheel reverses)
-          .slowMm   = 200,   // start slowing this far from the target (mm)
-          .arriveMm = 40};   // this close = arrived, stop (mm). Circles the target? raise
+          .speed    = 2000,  // forward speed far from the target (counts/s)
+          .turnGain = 15,     // turn per degree off target (counts/s per deg). Wiggles? lower. Turns lazily? raise
+          .maxTurn  = 1500,  // cap on turning (counts/s). Skid steer needs more push to turn. Turns stall? raise
+          .aimDeg   = 15,    // turn in place first until facing the target within this, then drive straight (deg).
+                             // Overshoots the aim back and forth? raise, or lower maxTurn
+          .slowMm   = 500,   // start slowing this far from the target (mm)
+          .arriveMm = 150};  // this close = arrived, stop (mm). Roughly there is enough. Circles the target? raise
 
 // Score: web buttons drop the cube in the nearest low / high goal (line up out front, drive straight in)
 Score score{.drive = drive, .pose = pose, .goTo = goTo, .field = field, .arm = arm, .claw = claw,
