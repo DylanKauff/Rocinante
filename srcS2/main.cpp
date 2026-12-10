@@ -66,16 +66,16 @@ Pose pose{.viveLeft = viveLeft, .viveRight = viveRight, .leftEnc = leftEnc, .rig
           .trackMm            = 274,    // EFFECTIVE track (mm): 182.5 real x ~1.5 for the front wheels skidding. Calibrate:
                                         // spin 360 under the Vive, pose print "turned wheels A vive B" -> trackMm x A/B
           .viveSpacingMm      = 175,    // left Vive center -> right Vive center (mm)
-          .viveForwardMm      = 20,     // Vives' midpoint -> point the robot pivots around (mm). Skid: between the rear axle (0)
+          .viveForwardMm      = 44,     // Vives' midpoint -> point the robot pivots around (mm). Skid: between the rear axle (0)
                                         // and front wheels (88.9). Spin + Refresh: map dot circles? adjust until it stays put
           .vivePerMm          = 1.5,    // measured: 900 mm = ~1350 Vive units
           .turnSign           = 1,      // spin left but the map arrow turns right? -> -1
           // ---- tune only when a problem shows up ----
           .wheelErrMm  = 50,   // wheel drift per 1 m driven (mm). Bigger = trust Vives more. Pose lags/jumps on correction? raise
-          .wheelErrDeg = 45,   // wheel heading drift per 360 deg turned (deg). Same idea for the arrow's direction
-          .viveErrMm   = 15,   // Vive noise (mm). Bigger = trust wheels more. Robot still but pose jitters? raise
+          .wheelErrDeg = 60,   // wheel heading drift per 360 deg turned (deg). Same idea for the arrow's direction
+          .viveErrMm   = 10,   // Vive noise (mm). Bigger = trust wheels more. Robot still but pose jitters? raise
           .slipMm      = 80,   // Vive this far from the estimate (mm) = suspicious. SLIPPING in normal driving? raise. Shoves missed? lower
-          .slipDeg     = 20,   // same, for heading (deg)
+          .slipDeg     = 15,   // same, for heading (deg)
           .slipConfirm = 3,    // suspicious readings in a row = SLIPPING (fewer = Vive glitch, ignored). Glitches trigger it? raise
           .agreeMm     = 30,   // while slipping: wheels match Vives within this (mm) over checkMs = slip over. Never ends? raise
           .checkMs     = 500,  // while slipping: length of each wheels-vs-Vives comparison (ms)
@@ -85,7 +85,7 @@ Pose pose{.viveLeft = viveLeft, .viveRight = viveRight, .leftEnc = leftEnc, .rig
 // Field map (Vive units), built from 4 corner Marks + the field's dimensions (mm).
 // Lighthouse moved? Re-Mark only the 4 corners (robot backed into each). Picture + field frame: field_map.h.
 FieldMap field{
-    .redBottom = {6200, 4750}, .blueBottom = {1750, 4750},   // PLACEHOLDERS: tap Mark in each corner
+    .redBottom = {6200, 4750}, .blueBottom = {1750, 4750},   
     .blueTop   = {1750, 2700}, .redTop     = {6200, 2700},
     .markBackMm = 88.5, .markSideMm = 88.9,                    // robot backed in: pivot 1.75 in + viveForwardMm from back, 3.5 in from side
     .lengthMm = 3657.6, .widthMm = 1524,                       // 144 x 60 in (rules)
@@ -107,31 +107,47 @@ Autonomous autonomous{.drive = drive, .tof = tof,
                       .noWallMm     = 400};  // right ToF sees nothing = wall this far -> firm right curve (mm)
 
 // Go to a Vive coordinate typed on the web page (uses the pose above)
-GoTo goTo{.drive = drive, .pose = pose,
+GoTo goTo{.drive = drive, .pose = pose, .tof = tof, .wall = autonomous,
           .speed    = 2000,  // forward speed far from the target (counts/s)
           .turnGain = 15,     // turn per degree off target (counts/s per deg). Wiggles? lower. Turns lazily? raise
           .maxTurn  = 1500,  // cap on turning (counts/s). Skid steer needs more push to turn. Turns stall? raise
           .aimDeg   = 15,    // turn in place first until facing the target within this, then drive straight (deg).
                              // Overshoots the aim back and forth? raise, or lower maxTurn
           .slowMm   = 500,   // start slowing this far from the target (mm)
-          .arriveMm = 150};  // this close = arrived, stop (mm). Roughly there is enough. Circles the target? raise
+          .arriveMm = 150,
+          // obstacles (Bug 2): front ToF sees something -> walk around it with the wall following, keeping it on the right
+          .obstacleMm    = 250,     // front ToF closer than this while driving = obstacle (mm). 0 = off. False alarms? lower
+          .leaveLineMm   = 80,      // back within this of the straight line to the target (mm) ...
+          .leaveCloserMm = 150,     // ... and this much closer than where it hit = leave the obstacle (mm)
+          .followMs      = 20000};  // following an obstacle longer than this = give up, stop (ms)  // this close = arrived, stop (mm). Roughly there is enough. Circles the target? raise
 
-// Score: web buttons drop the cube in the nearest low / high goal (line up out front, drive straight in)
-Score score{.drive = drive, .pose = pose, .goTo = goTo, .field = field, .arm = arm, .claw = claw,
-            .lineUpMm      = 600,    // first point straight out from the goal (mm)
-            .startMm       = 400,    // second point on the same line (mm): robot arrives facing the goal
+// Score: web buttons + team (always our color). Low: line up, straight in. High: wall-follow up our ramp, drop over the edge
+Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .field = field, .arm = arm, .claw = claw, .tof = tof,
+            .redLowSpot    = {5680, 3800},   // red low goal: Go-to here, face the wall, drive straight in (Vive units)
+            .blueLowSpot   = {2270, 3800},   // PLACEHOLDER (red spot mirrored): read it on the field like the red one
+            .startArriveMm = 50,     // must reach the low goal spot within this (mm): lined up with the opening.
+                                     // Circles the start point / gives up there? raise
+            .rampBottomMm  = 200,    // high goal: wait this far before the foot of our ramp (mm), then face up it
+            .platformInMm  = 250,    // high goal: spot on the platform beside the basket, this far in from the edge (mm).
+                                     // Climbing stops once it's as far up the ramp as this spot
             .alignDeg      = 6,      // facing the goal within this = lined up (deg)
-            .alignTurn     = 200,    // max turn while squaring / driving in (counts/s). Squaring stalls? raise
-            .holdGain      = 5,      // turn per degree off (counts/s per deg). Weaves driving in? lower
-            .squareMs      = 2000,   // give up squaring after this and drive in anyway (ms)
-            .driveSpeed    = 200,    // speed driving straight in (counts/s)
-            .lowContactMm  = 200,    // PLACEHOLDER: robot center -> goal opening when the claw is at the low goal (mm)
-            .highContactMm = 200,    // PLACEHOLDER: robot center -> platform edge when the claw is over the basket (mm)
+            .alignTurn     = 600,    // max turn while squaring / driving in (counts/s). Squaring stalls? raise
+            .holdGain      = 15,     // turn per degree off (counts/s per deg). Weaves driving in? lower
+            .squareMs      = 3000,   // give up squaring after this and drive in anyway (ms)
+            .pauseMs       = 300,    // stand still after squaring, then re-check the heading (ms)
+            .driveSpeed    = 800,    // speed driving straight in (counts/s)
+            .lowContactMm  = 200,    // BACKUP (ToF sees nothing): robot center -> goal opening, claw at the low goal (mm)
+            .highContactMm = 200,    // PLACEHOLDER: robot center -> platform edge, arm DOWN with the claw over the basket
+                                     // (mm). Robot on the platform, creeping toward the edge. Too small = drives off it!
+            .lowTofMm      = 10,     // drive in until the front ToF reads this (mm): basically touching. The VL53L0X can't
+                                     // measure under ~30, so it really stops when the reading drops out at the wall,
+                                     // or after driveInMs pushing against it. 0 = use Vive
+            .highTofMm     = 0,      // high goal: front ToF reading at the basket (mm). 0 = use Vive (highContactMm)
             .driveInMs     = 3000,   // drive in at most this long (ms): pressed against the goal = there
             .settleMs      = 400,    // pause after the arm arrives and after the claw opens (ms)
             .backMm        = 150,    // back out this far after dropping (mm)
-            .backSpeed     = 250,    // backing speed (counts/s)
-            .stepMs        = 15000}; // a navigation step longer than this = give up, stop (ms)
+            .backSpeed     = 450,    // backing speed (counts/s)
+            .stepMs        = 15000}; // a navigation step longer than this = give up, stop (ms) // a navigation step longer than this = give up, stop (ms)
 
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 20000, .address = 0x28, .periodMs = 500};

@@ -1,6 +1,6 @@
 // Web control: the robot makes its own WiFi (open, no password) and serves a phone page.
 //   /  page    /cmd?v=..&w=..  drive (% speed, % turn; also ends autonomous)
-//   /servo?on=1|0  servo sweep    /claw?closed=1|0  claw    /arm?pos=up|score|down  arm    /auto?on=1|0  autonomous    /goto?x=..&y=..  drive there (/goto alone = stop)    /score?goal=low|high  score (/score alone = stop)    /beacon    /status
+//   /servo?on=1|0  servo sweep    /claw?closed=1|0  claw    /arm?pos=up|score|down  arm    /auto?on=1|0  autonomous    /goto?x=..&y=..  drive there (/goto alone = stop)    /score?goal=low|high&team=red|blue  score (/score alone = stop)    /beacon    /status
 //   /map  field map (JSON)    /status  readouts + the pose for the map (Refresh)
 // Every request = 1 WiFi packet for the Top Hat.
 #pragma once

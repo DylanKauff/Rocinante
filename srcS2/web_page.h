@@ -28,6 +28,7 @@ static const char PAGE[] = R"rawliteral(
   .half button,#readBeacon,#servo,#auto,#claw{flex:1;font-size:18px;padding:14px;border:0;border-radius:8px;background:#444;color:#eee}
   #readBeacon,#servo,#auto{width:100%;margin-top:8px}
   #servo.on,#auto.on,#claw.on,.arm.on{background:#2e7d32}
+  #team.red{background:#c62828;color:#fff} #team.blue{background:#1565c0;color:#fff}
   #map{width:100%;background:#222;border-radius:8px;margin-top:6px}
   #zone{font-size:20px}
   #beacon,#health,#pos,#walls{font-size:22px}
@@ -63,7 +64,9 @@ static const char PAGE[] = R"rawliteral(
   <div class="half"><input id="gx" type="number" placeholder="x"><input id="gy" type="number" placeholder="y">
     <button id="go">Go</button><button id="goStop">Stop</button></div>
   <span id="goState">--</span></div>
-<!-- score: lines up in front of the nearest goal, drives straight in, drops, backs out. STOP / any drive ends it -->
+<!-- score (our team's color): low = lines up, drives straight in. high = wall-follows up our ramp, drops over the platform edge -->
+<!-- team: tap to switch red <-> blue. Remembered by this phone/laptop (survives a page reload) -->
+<div class="row"><button id="team">Team: RED</button></div>
 <div class="row half"><button id="scoreLow">Score low goal</button><button id="scoreHigh">Score high goal</button>
   <button id="scoreStop">Stop</button></div>
 <div class="row"><span id="scoreState">--</span></div>
@@ -211,7 +214,12 @@ $('go').onclick = () => {
   showAuto(false);
   fetch('/goto?x=' + x + '&y=' + y).then(r => r.text()).then(t => $('goState').textContent = t);
 };
-function scoreGoal(g){ showAuto(false); fetch('/score' + (g ? '?goal=' + g : '')).then(r => r.text()).then(t => $('scoreState').textContent = t); }
+// team: which color's goals Score goes to. Kept in the browser's localStorage so a reload doesn't reset it.
+let team = localStorage.getItem('team') || 'red';
+function showTeam(){ $('team').textContent = 'Team: ' + team.toUpperCase(); $('team').className = team; }
+$('team').onclick = () => { team = team === 'red' ? 'blue' : 'red'; localStorage.setItem('team', team); showTeam(); };
+showTeam();
+function scoreGoal(g){ showAuto(false); fetch('/score' + (g ? '?goal=' + g + '&team=' + team : '')).then(r => r.text()).then(t => $('scoreState').textContent = t); }
 $('scoreLow').onclick = () => scoreGoal('low');
 $('scoreHigh').onclick = () => scoreGoal('high');
 $('scoreStop').onclick = () => scoreGoal('');

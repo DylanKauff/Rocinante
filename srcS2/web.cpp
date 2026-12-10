@@ -100,12 +100,14 @@ void WebControl::begin() {
     }
   });
 
-  // "/score?goal=low|high" -> score in the nearest goal of that type; "/score" alone -> stop. Reply: what it's doing.
+  // "/score?goal=low|high&team=red|blue" -> score in our team's goal of that type; "/score" alone -> stop.
+  // Reply: what it's doing.
   server.on("/score", [this] {
     tophat.countPacket();
     if (autonomous.running()) autonomous.stop();
     String g = server.arg("goal");
-    if (g == "low" || g == "high") score.start(g == "low" ? LOW_GOAL : HIGH_GOAL);
+    bool red = server.arg("team") != "blue";   // red unless the page says blue
+    if (g == "low" || g == "high") score.start(g == "low" ? LOW_GOAL : HIGH_GOAL, red);
     else score.stop();
     server.send(200, "text/plain", score.message);
   });

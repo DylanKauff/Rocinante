@@ -28,5 +28,9 @@ struct Autonomous {
   void start();
   void stop();     // also stops the robot
   void update();   // every loop(): does nothing while off
+  // One wall-following step, on or off (Go-to uses it around obstacles, Score up the ramp).
+  // leftWall = follow the wall on the LEFT (mirror image: corners turn right). useFront = false: ignore the
+  // front ToF (on the ramp it sees the slope as a wall).
+  void step(bool leftWall = false, bool useFront = true);
   bool running() { return on; }
 };
