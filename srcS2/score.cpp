@@ -2,8 +2,10 @@
 #include "score.h"
 
 const unsigned long STEP_MS = 15000;     // any step longer than this = give up
-const unsigned long DRIVE_IN_MS = 3000;  // driving in longer than this = pushed against it = there
+const unsigned long WALL_MS = 60000;     // high goal: wall following longer than this = give up
+const unsigned long DRIVE_IN_MS = 3000;  // drive straight in for this long, then stop
 const unsigned long RELEASE_MS = 500;    // time for the cube to drop
+const float TURN_TOL_DEG = 3;            // high goal: facing away from the wall within this = done turning
 
 static float wrapAngle(float a) { return atan2(sin(a), cos(a)); }   // -pi..pi
 
@@ -11,10 +13,9 @@ const char* Score::stepName() {
   switch (step) {
     case GO_A:     return "going to A";
     case GO_B:     return "going to B (lining up)";
-    case GO_RAMP:  return "going to the ramp";
-    case FACE:     return "turning to face";
-    case CLIMB:    return "climbing the ramp";
-    case ARM:      return "arm moving";
+    case WALL:     return "wall following";
+    case TURN:     return "turning left 90";
+    case ARM:      return "arm down";
     case DRIVE_IN: return "driving in";
     case AT_WALL:  return "at the wall: arm to score";
     case RELEASE:  return "releasing";
@@ -25,15 +26,8 @@ const char* Score::stepName() {
 void Score::goToStep(ScoreStep s) {
   step = s;
   stepStart = millis();
-  closeTof = false;
   message = String(goalName) + ": " + stepName();
   Serial.printf("score  %s\n", message.c_str());
-}
-
-void Score::face(float angle) {
-  drive.stop();
-  faceAngle = angle;
-  goToStep(FACE);
 }
 
 bool Score::start(GoalType type, bool red) {
@@ -42,40 +36,21 @@ bool Score::start(GoalType type, bool red) {
     return false;
   }
   goal = type;
-  climbed = false;
-  MapLine g = type == LOW_GOAL ? (red ? field.redLow : field.blueLow) : (red ? field.redHigh : field.blueHigh);
-  gx = (g.a.x + g.b.x) / 2;
-  gy = (g.a.y + g.b.y) / 2;
   goalName = type == LOW_GOAL ? (red ? "red low goal" : "blue low goal") : (red ? "red high goal" : "blue high goal");
 
-  // n = square to the goal line (end wall / platform edge), pointing out onto the floor (toward the field's middle)
-  float cx = (field.redBottom.x + field.blueBottom.x + field.blueTop.x + field.redTop.x) / 4;
-  float cy = (field.redBottom.y + field.blueBottom.y + field.blueTop.y + field.redTop.y) / 4;
-  float lx = g.b.x - g.a.x, ly = g.b.y - g.a.y, len = hypot(lx, ly);
-  nx = -ly / len;
-  ny = lx / len;
-  if (nx * (cx - gx) + ny * (cy - gy) < 0) { nx = -nx; ny = -ny; }
-
-  if (type == LOW_GOAL) {   // (for now: just A, B, then the wall. No arm, no claw)
+  if (type == LOW_GOAL) {
     lowA = red ? redLowA : blueLowA;
     lowB = red ? redLowB : blueLowB;
     goTo.start(lowA.x, lowA.y);
     goToStep(GO_A);
   } else {
-    // ramp points in field mm (red side; blue mirrored end to end) -> Vive units
-    float L = field.lengthMm, W = field.widthMm;
-    float edge = W - field.rampDepthMm;                       // v of the platform's floor-side edge
-    float midV = W - field.rampDepthMm / 2;                    // middle of the ramp's width
-    float rampEnd = field.rampStartMm + field.rampLengthMm;    // top of the ramp
-    float uBottom = field.rampStartMm - rampBottomMm;
-    float uTop = rampEnd + field.highGoalOffsetMm + field.highGoalWidthMm / 2;   // level with the basket
-    if (!red) { uBottom = L - uBottom; uTop = L - uTop; }
-    rampBottom = field.toVive(uBottom, midV);
-    platformSpot = field.toVive(uTop, min(midV, edge + platformInMm));
-    climbLeftWall = red;   // red climbs toward the blue end: top wall on the left. Blue: on the right
-    arm.moveTo(ARM_UP);   // up while driving
-    goTo.start(rampBottom.x, rampBottom.y);
-    goToStep(GO_RAMP);
+    stopX = red ? highRedX : highBlueX;
+    lastX = pose.x;
+    // facing away from the top wall = the direction from the top wall to the bottom wall (from the 4 corner Marks)
+    float topX = (field.redTop.x + field.blueTop.x) / 2, topY = (field.redTop.y + field.blueTop.y) / 2;
+    float botX = (field.redBottom.x + field.blueBottom.x) / 2, botY = (field.redBottom.y + field.blueBottom.y) / 2;
+    faceAngle = atan2(botY - topY, botX - topX);
+    goToStep(WALL);
   }
   return true;
 }
@@ -90,15 +65,17 @@ void Score::stop() {
 void Score::update() {
   if (step == SCORE_IDLE) return;
   unsigned long inStep = millis() - stepStart;
-  if (inStep > STEP_MS) {
+  if (inStep > (step == WALL ? WALL_MS : STEP_MS)) {
     stop();
     message = String(goalName) + ": gave up (" + stepName() + " took too long)";
     Serial.printf("score  %s\n", message.c_str());
     return;
   }
   float errDeg = degrees(wrapAngle(faceAngle - pose.theta));   // + = need to turn left
+  float slowSpeed = goTo.speed * 2 / 3;                         // B -> wall and the high goal drive-in
 
   switch (step) {
+    // ---------------- low goal ----------------
     case GO_A:      // Go-to A; when it arrives, Go-to B (that trip's line runs A -> B, straight at the goal)
       if (goTo.running()) return;
       goTo.start(lowB.x, lowB.y, 0, true, 2.0f / 3);   // A -> B at 2/3 of Go-to's speed
@@ -111,81 +88,72 @@ void Score::update() {
       goToStep(DRIVE_IN);
       return;
 
-    case GO_RAMP:   // Go-to drives; when it arrives, face up the ramp
-      if (goTo.running()) return;
-      face(atan2(platformSpot.y - rampBottom.y, platformSpot.x - rampBottom.x));
-      return;
-
-    case FACE:      // turn in place, exactly like Go-to's AIM step
-      if (fabs(errDeg) < goTo.aimDeg) {
+    // ---------------- high goal ----------------
+    case WALL: {    // right-wall following until x crosses our team's x, with y below highMaxY
+      float x = pose.x;
+      bool crossed = (lastX - stopX) * (x - stopX) <= 0;   // x went from one side of stopX to the other
+      lastX = x;
+      if (pose.valid && crossed && pose.y < highMaxY) {
         drive.stop();
-        if (goal == HIGH_GOAL && !climbed) {
-          goToStep(CLIMB);
-        } else {
-          arm.moveTo(goal == LOW_GOAL ? ARM_SCORE : ARM_DOWN);
-          goToStep(ARM);
-        }
+        goToStep(TURN);
         return;
       }
-      drive.set(0, pose.turnSign * (errDeg > 0 ? goTo.maxTurn : -goTo.maxTurn));
-      return;
-
-    case CLIMB: {   // wall following up the ramp, front ToF off; stop level with the basket
-      float dx = platformSpot.x - rampBottom.x, dy = platformSpot.y - rampBottom.y, len = hypot(dx, dy);
-      float upMm = ((pose.x - rampBottom.x) * dx + (pose.y - rampBottom.y) * dy) / len / vpm();
-      float toGoMm = len / vpm() - upMm;
-      if (toGoMm <= 0) {
-        climbed = true;
-        face(atan2(ny, nx));   // face the platform edge (toward the floor, over the basket)
-        return;
-      }
-      wall.step(climbLeftWall, false);
+      wall.step();
       if (millis() - lastPrint >= 500) {
         lastPrint = millis();
-        Serial.printf("score  climbing: %.0f mm to go\n", toGoMm);
+        Serial.printf("score  wall following: x %.0f (stop at %.0f)  y %.0f (under %.0f)\n", x, stopX, pose.y, highMaxY);
       }
       return;
     }
 
-    case ARM:       // robot still: wait for the arm to get there
+    case TURN:      // turn LEFT at 2/3 of maxTurn until facing straight away from the top wall (Vive heading)
+      if (fabs(errDeg) < TURN_TOL_DEG) {
+        drive.stop();
+        Serial.printf("score  facing away from the wall (%+.1f deg off)\n", errDeg);
+        arm.moveTo(ARM_DOWN);
+        goToStep(ARM);
+        return;
+      }
+      drive.set(0, pose.turnSign * goTo.maxTurn * 2 / 3);   // always left (the wall is on the right)
+      if (millis() - lastPrint >= 200) {
+        lastPrint = millis();
+        Serial.printf("score  turning: %+.0f deg to go\n", errDeg);
+      }
+      return;
+
+    case ARM:       // robot still: wait for the arm to get all the way down
       if (arm.servo.angle == arm.targetDeg()) goToStep(DRIVE_IN);
       return;
 
-    case DRIVE_IN: {   // straight forward, holding the heading, until there
-      bool there;
-      if (goal == LOW_GOAL) {
-        there = false;   // low goal: no sensor stop, just drive DRIVE_IN_MS (3 s) into the wall
-      } else {
-        float edgeMm = -((pose.x - gx) * nx + (pose.y - gy) * ny) / vpm();   // robot center -> platform edge
-        there = edgeMm <= highContactMm;
-      }
-      if (there || inStep > DRIVE_IN_MS) {
+    // ---------------- both ----------------
+    case DRIVE_IN: {   // straight forward, holding the heading, for DRIVE_IN_MS, then stop
+      if (inStep > DRIVE_IN_MS) {
         drive.stop();
-        if (goal == LOW_GOAL) {   // low goal: at the wall -> arm to score, then open the claw half
+        if (goal == LOW_GOAL) {   // low goal: arm to score, then open the claw half
           arm.moveTo(ARM_SCORE);
           goToStep(AT_WALL);
-          return;
+        } else {                  // high goal: arm is already down, open the claw
+          claw.setClosed(false);
+          goToStep(RELEASE);
         }
-        claw.setClosed(false);
-        goToStep(RELEASE);
         return;
       }
       float turn = pose.turnSign * constrain(goTo.turnGain * errDeg, -goTo.maxTurn, goTo.maxTurn);
-      drive.set(goal == LOW_GOAL ? goTo.speed * 2 / 3 : edgeSpeed, turn);   // low goal: B -> wall at 2/3 speed
+      drive.set(slowSpeed, turn);
       if (millis() - lastPrint >= 200) {
         lastPrint = millis();
-        Serial.printf("score  driving in: front ToF %u  heading off %+.0f deg\n", tof.front, errDeg);
+        Serial.printf("score  driving in: heading off %+.0f deg\n", errDeg);
       }
       return;
     }
 
-    case AT_WALL:   // stopped at the wall: wait for the arm to reach SCORE, then open the claw half way
+    case AT_WALL:   // low goal, stopped at the wall: wait for the arm to reach SCORE, then open the claw half way
       if (arm.servo.angle != arm.targetDeg()) return;
       claw.openHalf();
       goToStep(RELEASE);
       return;
 
-    case RELEASE:   // let the cube drop, then done (stays put: no backing up)
+    case RELEASE:   // let the cube drop, then done (stays put)
       if (inStep >= RELEASE_MS) {
         step = SCORE_IDLE;
         message = String(goalName) + ": DONE";

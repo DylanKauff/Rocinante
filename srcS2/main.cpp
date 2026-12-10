@@ -105,20 +105,19 @@ GoTo goTo{.drive = drive, .pose = pose, .tof = tof, .wall = autonomous,
           .leaveCloserMm = 150,     // ... and this much closer than where it hit = leave the obstacle (mm)
           .followMs      = 20000};  // following an obstacle longer than this = give up, stop (ms)
 
-// Score: web buttons + team (always our color). Low: line up, straight in. High: wall-follow up our ramp, drop over the edge
+// Score: web buttons + team (always our color). Low: A, B, into the wall. High: wall follow to our x, turn left, drive in
 Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .field = field, .arm = arm, .claw = claw, .tof = tof,
-            // moves + turns with Go-to's settings above: tune Go-to first
-            // ---- low goal: Go-to A, Go-to B (lines up), arm to score, straight on until the wall, open half ----
+            // drives with Go-to's settings above: tune Go-to first
+            // ---- low goal: Go-to A, Go-to B at 2/3 speed (lines up), 3 s straight into the wall, arm score, claw half ----
             .redLowA  = {5270, 3900},  // PLACEHOLDER: red low goal, A = out in front of the goal (Vive units)
             .redLowB  = {5680, 3900},  // PLACEHOLDER: red low goal, B = close to it, straight line from A into it
             .blueLowA = {2400, 3900},  // PLACEHOLDER: blue low goal, A
             .blueLowB = {2000, 3900},  // PLACEHOLDER: blue low goal, B
-            .lowTofMm = 28,            // drive in until the front ToF reads this (mm). Hits the wall too hard? raise
-            // ---- high goal: up our ramp, face the edge, creep to it, open ----
-            .rampBottomMm  = 200,    // wait this far before the foot of the ramp (mm)
-            .platformInMm  = 250,    // stop climbing level with the basket, this far in from the edge (mm)
-            .highContactMm = 200,    // PLACEHOLDER: robot center -> platform edge, claw over the basket. Too small = falls off!
-            .edgeSpeed     = 1000};  // creeping speed toward the platform edge (counts/s) // a navigation step longer than this = give up, stop (ms) // a navigation step longer than this = give up, stop (ms)
+            // ---- high goal: wall follow until x crosses ours (y below highMaxY), turn left to face away from the wall,
+            //      arm down, 3 s straight forward, claw open ----
+            .highRedX      = 4428,   // red team: stop wall following when x crosses this (Vive units)
+            .highBlueX     = 3278,   // blue team: same
+            .highMaxY      = 3900};  // ... only while y is smaller than this (Vive units)
 
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 20000, .address = 0x28, .periodMs = 500};
