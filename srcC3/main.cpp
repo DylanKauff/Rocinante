@@ -1,8 +1,11 @@
-// ESP32-C3 program: 3x VL53L0X ToF (left, front, right) on one I2C bus.
-// Nonstop (~100 ms per round): read all three, smooth each with a median of its last SAMPLES readings,
-// print them, and send the smoothed values to the robot over ESP-NOW (wireless).
+// ESP32-C3 program: 3x VL53L0X ToF (left, front, right) on one I2C bus, AND the robot's two Vives.
+// ToF, in loop(), nonstop (~100 ms per round): read all three, smooth each with a median of its last SAMPLES
+// readings, print them, and send the smoothed values to the robot over ESP-NOW (wireless).
+// Vives, in their own task, every VIVE_SEND_MS: decode both (lib/vive510) and send their raw x / y to the robot.
+// The robot does the Vive filtering + pose, same as when the Vives were wired to it.
 // Run:  pio run -e c3 -t upload -t monitor
 // Wiring: SDA 6, SCL 7, XSHUT left = GPIO 4, front = GPIO 8, right = GPIO 10.
+//         Vive back-left = GPIO 0, Vive back-right = GPIO 1.
 // All sensors start at address 0x29, so they're turned on one at a time and moved to 0x30 / 0x31 / 0x32.
 // A sensor that doesn't answer is skipped and always reads 0 (the others keep working).
 
@@ -12,6 +15,7 @@
 #include <esp_now.h>
 #include <esp_wifi.h>
 #include <VL53L0X.h>
+#include "vive510.h"
 
 constexpr int SDA_PIN = 6;
 constexpr int SCL_PIN = 7;
@@ -19,6 +23,10 @@ constexpr int XSHUT_LEFT  = 4;    // swapped with front: the sensor on GPIO 8 fa
 constexpr int XSHUT_FRONT = 8;
 constexpr int XSHUT_RIGHT = 10;
 constexpr uint16_t MAX_MM = 2000;   // readings past this (or timeouts) are sent as 0 = nothing seen
+constexpr int VIVE_LEFT_PIN  = 0;   // back-left Vive circuit (was robot pin 22)
+constexpr int VIVE_RIGHT_PIN = 1;   // back-right Vive circuit (was robot pin 23)
+constexpr unsigned long VIVE_SEND_MS = 20;    // send the Vives this often (ms) = 50 times a second
+constexpr unsigned long VIVE_STALE_MS = 50;   // no new sweep for this long = that Vive is blocked: send 0
 constexpr int SAMPLES = 5;          // readings per sensor for the median (odd: 3, 5, 7). 1 = no smoothing. Laggy? lower
 
 /// The robot's WiFi channel. Must match `.channel` of `web` in srcS2/main.cpp.
@@ -27,6 +35,12 @@ constexpr int ROBOT_WIFI_CHANNEL = 6;
 /// One message to the robot. Must match TofPacket in srcS2/tof_link.h exactly.
 struct TofPacket {
   uint16_t left, front, right;   // mm, 0 = nothing seen
+};
+
+/// Both Vives' raw readings. Must match VivePacket in srcS2/tof_link.h exactly.
+struct VivePacket {
+  uint32_t seq;                            // counts up by 1 every message
+  uint16_t leftX, leftY, rightX, rightY;   // raw Vive units, 0 = that Vive sees no light
 };
 
 const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};   // send to anyone listening
@@ -89,6 +103,37 @@ uint16_t readMm(VL53L0X& sensor, bool ok) {
   return mm;
 }
 
+// ---- Vives ----
+Vive510 viveLeft(VIVE_LEFT_PIN), viveRight(VIVE_RIGHT_PIN);
+VivePacket vivePacket = {};   // the last one sent (also printed by loop())
+
+// One Vive -> raw x, y, or 0, 0 if it sees no light. No light: re-sync (waits ~50 ms; only this task waits,
+// the ToF loop keeps running).
+void readVive(Vive510& vive, uint16_t& x, uint16_t& y) {
+  bool fresh = micros() - vive.lastSweepUs() < VIVE_STALE_MS * 1000;
+  if (vive.status() == VIVE_RECEIVING && fresh) {
+    x = vive.xCoord();
+    y = vive.yCoord();
+  } else {
+    x = 0;
+    y = 0;
+    vive.sync(5);
+  }
+}
+
+// Its own task (runs alongside loop()): every VIVE_SEND_MS, read both Vives and send them to the robot.
+void viveTask(void*) {
+  for (;;) {
+    VivePacket p = vivePacket;
+    readVive(viveLeft, p.leftX, p.leftY);
+    readVive(viveRight, p.rightX, p.rightY);
+    p.seq++;
+    vivePacket = p;
+    esp_now_send(BROADCAST, (const uint8_t*)&p, sizeof(p));
+    vTaskDelay(pdMS_TO_TICKS(VIVE_SEND_MS));
+  }
+}
+
 void setup() {
   // hold all sensors off before starting I2C
   for (int pin : {XSHUT_LEFT, XSHUT_FRONT, XSHUT_RIGHT}) {
@@ -115,6 +160,10 @@ void setup() {
   peer.ifidx = WIFI_IF_STA;
   esp_now_add_peer(&peer);
 
+  viveLeft.begin();
+  viveRight.begin();
+  xTaskCreate(viveTask, "vive", 4096, nullptr, 1, nullptr);   // same priority as loop(): they take turns
+
   Serial.println("Sending distances in mm (0 = nothing seen).");
 }
 
@@ -127,7 +176,8 @@ void loop() {
 
   esp_err_t sent = esp_now_send(BROADCAST, (const uint8_t*)&packet, sizeof(packet));
 
-  Serial.printf("L %4u  F %4u  R %4u  %s\n", packet.left, packet.front, packet.right,
-                sent == ESP_OK ? "sent" : "SEND FAILED");
+  VivePacket v = vivePacket;
+  Serial.printf("L %4u  F %4u  R %4u  %s  | vive left %u,%u  right %u,%u\n", packet.left, packet.front,
+                packet.right, sent == ESP_OK ? "sent" : "SEND FAILED", v.leftX, v.leftY, v.rightX, v.rightY);
   // no delay: the next round starts right away (the three readings already take ~100 ms)
 }

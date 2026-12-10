@@ -54,8 +54,9 @@ Arm arm{.servo    = armServo,
 Beacon beacon{.pin = 19, .windowMs = 200, .lo25 = 18, .hi25 = 32, .lo662 = 600, .hi662 = 700, .confirm = 2};
 
 // Vives: two photodiodes at the robot's back corners. Raw readings; `pose` below turns them into x, y, heading.
-Vive viveLeft{.pin = 22, .minCoord = 1000, .maxCoord = 8000, .printMs = 500};    // back-left
-Vive viveRight{.pin = 23, .minCoord = 1000, .maxCoord = 8000, .printMs = 500};   // back-right
+// (wired to the C3 now: back-left on C3 GPIO 0, back-right on C3 GPIO 1; it sends them over ESP-NOW)
+Vive viveLeft{.left = true, .minCoord = 1000, .maxCoord = 8000, .printMs = 500};    // back-left
+Vive viveRight{.left = false, .minCoord = 1000, .maxCoord = 8000, .printMs = 500};  // back-right
 
 // Pose: straight from the two Vives (no wheels, no filter blending): position + heading
 Pose pose{.viveLeft = viveLeft, .viveRight = viveRight,

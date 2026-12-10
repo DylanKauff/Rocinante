@@ -7,9 +7,18 @@
 static TofPacket newest;
 static unsigned long newestMs = 0;
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+static VivePacket newestVive = {};
+static unsigned long newestViveMs = 0;
 
-// Called by ESP-NOW for every message that arrives.
+// Called by ESP-NOW for every message that arrives. Its size says which kind it is.
 static void onReceive(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
+  if (len == sizeof(VivePacket)) {   // the Vives
+    portENTER_CRITICAL(&lock);
+    memcpy(&newestVive, data, sizeof(VivePacket));
+    newestViveMs = millis();
+    portEXIT_CRITICAL(&lock);
+    return;
+  }
   if (len != sizeof(TofPacket)) return;   // not one of ours
   portENTER_CRITICAL(&lock);
   memcpy(&newest, data, sizeof(TofPacket));
@@ -32,5 +41,14 @@ void TofLink::update() {
   front = newest.front;
   right = newest.right;
   lastMs = newestMs;
+  portEXIT_CRITICAL(&lock);
+}
+
+void viveFromC3(bool left, uint16_t& x, uint16_t& y, uint32_t& seq, unsigned long& ms) {
+  portENTER_CRITICAL(&lock);
+  x = left ? newestVive.leftX : newestVive.rightX;
+  y = left ? newestVive.leftY : newestVive.rightY;
+  seq = newestVive.seq;
+  ms = newestViveMs;
   portEXIT_CRITICAL(&lock);
 }

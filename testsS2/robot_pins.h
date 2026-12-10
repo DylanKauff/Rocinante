@@ -17,8 +17,7 @@ inline bool checkRobotPins() {
   ok = checkPin("claw right servo", clawRightServo.pin, true) && ok;
   ok = checkPin("arm servo", armServo.pin, true) && ok;
   ok = checkPin("beacon", beacon.pin, false) && ok;
-  ok = checkPin("vive left", viveLeft.pin, false) && ok;
-  ok = checkPin("vive right", viveRight.pin, false) && ok;
+  // (the Vives are wired to the C3 now, not the S2)
   ok = checkPin("top hat SDA", tophat.sda, true) && ok;
   ok = checkPin("top hat SCL", tophat.scl, true) && ok;
   if (!ok) Serial.println("Fix the FAIL pins in srcS2/main.cpp, then run this test again.");

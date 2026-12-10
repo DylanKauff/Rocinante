@@ -39,7 +39,6 @@
 #include "check.h"
 #include "robot_pins.h"
 
-void m_pulseISR(void* v);   // the Vive's interrupt handler, from vive510.cpp
 
 // ============================== fake pulses ==============================
 
@@ -116,7 +115,7 @@ char details[120];
 void testIram() {
   Serial.println("\n-- interrupt handlers in fast RAM (IRAM_ATTR) --");
   check(esp_ptr_in_iram((void*)&Encoder::onEdge), "Encoder::onEdge in IRAM");
-  check(esp_ptr_in_iram((void*)&m_pulseISR), "Vive m_pulseISR in IRAM");
+  // (the Vive's interrupt handler runs on the C3 now)
 }
 
 // 1000 clean pulses, slow enough to pass the noise filter -> exactly 1000.

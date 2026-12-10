@@ -1,19 +1,20 @@
 #include "vive.h"
-
-void Vive::begin() {
-  lib.begin();
-  Serial.println("Vive trackers= started");
-}
+#include "tof_link.h"
 
 void Vive::update() {
-  if (millis() - lastRun < 10) return;   // the sample's delay(10)
-  lastRun = millis();
+  uint16_t rx, ry;
+  uint32_t seq;
+  unsigned long ms;
+  viveFromC3(left, rx, ry, seq, ms);
 
-  // Blocked (someone in front of the Vive)? The library keeps its last x/y, so a stale reading would look fine.
-  // No new sweep for staleMs -> not valid, and re-sync until the light comes back.
-  bool fresh = micros() - lib.lastSweepUs() < staleMs * 1000;
-  if (lib.status() == VIVE_RECEIVING && fresh) {
-    uint16_t rx = lib.xCoord(), ry = lib.yCoord();
+  bool fresh = ms != 0 && millis() - ms < staleMs;
+  if (!fresh || rx == 0 || ry == 0) {   // no message lately, or the C3 says this Vive sees no light
+    x = 0;
+    y = 0;
+    histCount = 0;   // start fresh when the light comes back
+  } else if (seq != lastSeq) {          // a new reading
+    lastSeq = seq;
+    newCount++;
     bool inRange = rx >= minCoord && rx <= maxCoord && ry >= minCoord && ry <= maxCoord;
     if (inRange) {   // out of range = glitch: skip it, keep the last result
       histX[histNext] = rx;
@@ -22,19 +23,13 @@ void Vive::update() {
       if (histCount < N) histCount++;
       average();
     }
-  } else {
-    x = 0;
-    y = 0;
-    histCount = 0;   // start fresh when the light comes back
-    lib.sync(5);
   }
 
   if (printMs && millis() - lastPrint >= printMs) {
+    Serial.printf("vive %s: x %u  y %u  | readings/s %lu\n", left ? "left " : "right", x, y,
+                  (unsigned long)(newCount * 1000 / (millis() - lastPrint)));
     lastPrint = millis();
-    uint32_t e = lib.edges();   // DIAGNOSTIC: interrupts per second (normal: ~1000-2000)
-    Serial.printf("vive pin %d: x %u  y %u  | interrupts/s %lu\n", pin, x, y,
-                  (unsigned long)((e - lastEdges) * 1000 / printMs));
-    lastEdges = e;
+    newCount = 0;
   }
 }
 
