@@ -80,7 +80,7 @@ FieldMap field{
 // ToF distances from the C3 (ESP-NOW) + wall following
 TofLink    tof       {.timeoutMs = 500};
 Autonomous autonomous{.drive = drive, .tof = tof,
-                      .wallMm       = 150,   // distance to keep from the right wall (mm)
+                      .wallMm       = 125,   // distance to keep from the right wall (mm)
                       .speed        = 2000,  // cruise speed, nothing ahead (counts/s)
                       .kp           = 6,     // was 3 // steering per mm of wall error. Weaves? lower. Drifts off the wall? raise
                       .maxTurn      = 2000,  // cap on wall steering (counts/s). Wraps wall ends too wide? raise
@@ -106,7 +106,7 @@ GoTo goTo{.drive = drive, .pose = pose, .tof = tof, .wall = autonomous,
           .followMs      = 20000};  // following an obstacle longer than this = give up, stop (ms)
 
 // Score: web buttons + team (always our color). Low: A, B, into the wall. High: wall follow to our x, turn left, drive in
-Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .field = field, .arm = arm, .claw = claw, .tof = tof,
+Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .field = field, .arm = arm, .claw = claw, .tof = tof, .beacon = beacon,
             // drives with Go-to's settings above: tune Go-to first
             // ---- low goal: Go-to A, Go-to B at 2/3 speed (lines up), 3 s straight into the wall, arm score, claw half ----
             .redLowA  = {5270, 3900},  // PLACEHOLDER: red low goal, A = out in front of the goal (Vive units)
@@ -117,11 +117,13 @@ Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .fie
             //      arm down, 3 s straight forward, claw open ----
             .highRedX      = 4428,   // red team: stop wall following when x crosses this (Vive units)
             .highBlueX     = 3278,   // blue team: same
-            .highMaxY      = 3900};  // ... only while y is smaller than this (Vive units)
+            .highMaxY      = 3900,   // ... only while y is smaller than this (Vive units)
+            // ---- face beacon / beacon + score: turn left until the beacon reads, then turn back right ----
+            .beaconBackMs  = 400};   // TUNE: turn back this long (ms). Still past the beacon: raise. Turned back too far: lower
 
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 20000, .address = 0x28, .periodMs = 500};
-WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep, .claw = claw, .arm = arm, .tof = tof, .autonomous = autonomous, .goTo = goTo, .score = score, .ssid = "Rocinante", .channel = 6, .maxSpeed = 2700, .maxTurn = 2000, .checkMs = 10};
+WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep, .claw = claw, .arm = arm, .tof = tof, .autonomous = autonomous, .goTo = goTo, .score = score, .ssid = "Rocinante", .channel = 6, .maxSpeed = 2700, .maxTurn = 2000, .checkMs = 20};
 
 // =========================================================================
 
@@ -146,6 +148,17 @@ void setup() {
 }
 
 void loop() {
+  // DIAGNOSTIC: slowest loop each second (ms). Big = something is hogging the robot (web waits that long)
+  static unsigned long loopStart = 0, slowest = 0, lastLoopPrint = 0;
+  unsigned long now = millis();
+  if (loopStart && now - loopStart > slowest) slowest = now - loopStart;
+  loopStart = now;
+  if (now - lastLoopPrint >= 1000) {
+    Serial.printf("loop  slowest %lu ms\n", slowest);
+    slowest = 0;
+    lastLoopPrint = now;
+  }
+
   web.update();                                   // phone commands -> drive.set(), sweep + auto on/off
   tof.update();                                   // newest distances from the C3
   autonomous.update();                            // wall follow -> drive.set() (only while ON)

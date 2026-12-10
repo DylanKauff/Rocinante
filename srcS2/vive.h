@@ -20,6 +20,7 @@ struct Vive {
   uint16_t histX[N], histY[N];             // the last N readings
   int histCount = 0, histNext = 0;         // how many are filled, where the next one goes
   unsigned long lastRun = 0, lastPrint = 0;
+  uint32_t lastEdges = 0;                  // DIAGNOSTIC: interrupts at the last print
 
   void begin();
   void update();   // every loop(): read + filter every 10 ms (re-syncs if lost, blocks ~50 ms)

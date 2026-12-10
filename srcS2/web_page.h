@@ -37,9 +37,7 @@ static const char PAGE[] = R"rawliteral(
 <h2>Rocinante</h2>
 <div id="status">connecting...</div>
 
-<div class="tabs"><button id="tabButtons">Buttons / WASD</button><button id="tabSliders">Sliders</button></div>
-
-<!-- mode 1: hold-to-drive arrow pad + W A S D -->
+<!-- ===== manual: drive (hold-to-drive arrow pad + W A S D) + claw + arm ===== -->
 <div id="modeButtons">
   <div class="hint">Hold a button (or W A S D) to drive. Release = stop.</div>
   <div class="pad">
@@ -48,49 +46,39 @@ static const char PAGE[] = R"rawliteral(
     <span></span><button id="down">&#9660;</button><span></span>
   </div>
 </div>
-
-<!-- mode 2: speed + turn sliders + STOP -->
-<div id="modeSliders">
-  <div class="row"><label>Speed <span id="vLabel">0%</span></label>
-    <input type="range" id="v" min="-100" max="100" value="0"></div>
-  <div class="row"><label>Turn (snaps back) <span id="wLabel">0%</span></label>
-    <input type="range" id="w" min="-100" max="100" value="0"></div>
-  <button id="stop">STOP</button>
-</div>
-
-<div class="row"><button id="auto">Autonomous: --</button></div>
-<!-- go to a Vive coordinate: type x y (same numbers as Position), Go. Any drive button / STOP ends it -->
-<div class="row">Go to (Vive x, y):
-  <div class="half"><input id="gx" type="number" placeholder="x"><input id="gy" type="number" placeholder="y">
-    <button id="go">Go</button><button id="goStop">Stop</button></div>
-  <span id="goState">--</span></div>
-<!-- score (our team's color): low = lines up, drives straight in. high = wall-follows up our ramp, drops over the platform edge -->
-<!-- team: tap to switch red <-> blue. Remembered by this phone/laptop (survives a page reload) -->
-<div class="row"><button id="team">Team: RED</button></div>
-<div class="row half"><button id="scoreLow">Score low goal</button><button id="scoreHigh">Score high goal</button>
-  <button id="scoreStop">Stop</button></div>
-<div class="row"><span id="scoreState">--</span></div>
-<div class="row">Walls (mm): <span id="walls">--</span></div>
-
-<div class="row">Health: <span id="health">--</span></div>
-<div class="row">Position: <span id="pos">--</span></div>
-
-<div class="row">Beacon: <span id="beacon">--</span> Hz
-  <button id="readBeacon">Refresh</button></div>
-
-<div class="row"><button id="servo">Servo sweep: --</button></div>
 <div class="row half"><button id="claw">Close claw</button></div>
 <div class="row half"><button class="arm on" id="armUp">Arm up</button><button class="arm" id="armScore">Arm score</button><button class="arm" id="armDown">Arm down</button></div>
+
+<!-- ===== readings (shown from every reply, or tap Refresh) ===== -->
+<div class="row">Walls (mm): <span id="walls">--</span></div>
+<div class="row">Health: <span id="health">--</span></div>
+<div class="row">Position: <span id="pos">--</span></div>
+<div class="row">Beacon: <span id="beacon">--</span> Hz
+  <button id="readBeacon">Refresh</button></div>
 
 <!-- field map + robot: the robot is drawn where it was at the last Refresh (no automatic polling = no stamina) -->
 <div class="row">Map: <span id="zone">--</span>
   <canvas id="map" width="400" height="200"></canvas>
   <div class="hint" id="poseText">tap Refresh to show the robot</div></div>
 
+<!-- ===== auto ===== -->
+<div class="row"><button id="auto">Autonomous: --</button></div>
+<!-- go to a Vive coordinate: type x y (same numbers as Position), Go. Any drive button ends it -->
+<div class="row">Go to (Vive x, y):
+  <div class="half"><input id="gx" type="number" placeholder="x"><input id="gy" type="number" placeholder="y">
+    <button id="go">Go</button><button id="goStop">Stop</button></div>
+  <span id="goState">--</span></div>
+<!-- score (our team's color). team: tap to switch red <-> blue. Remembered by this phone/laptop -->
+<div class="row"><button id="team">Team: RED</button></div>
+<div class="row half"><button id="scoreLow">Score low goal</button><button id="scoreHigh">Score high goal</button>
+  <button id="scoreStop">Stop</button></div>
+<div class="row half"><button id="faceBeacon">Face beacon</button><button id="beaconScore">Read beacon and score</button></div>
+<div class="row"><span id="scoreState">--</span></div>
+<div class="row"><button id="servo">Servo sweep: --</button></div>
+
 <script>
 const $ = id => document.getElementById(id);
 const held = {up:false, down:false, left:false, right:false};   // arrow pad state
-let mode = 'buttons';                                            // 'buttons' or 'sliders'
 let v = 0, w = 0, lastSent = '', lastSendTime = 0;
 
 function showBeacon(t){ $('beacon').textContent = (t.trim() === '0') ? 'none' : t.trim(); }
@@ -118,16 +106,41 @@ function showStatus(t){
   $('status').textContent = 'connected';
 }
 
-function send(force){
-  const q = '/cmd?v=' + v + '&w=' + w;
-  if (q === lastSent && !force) return;
-  lastSent = q; lastSendTime = Date.now();
-  fetch(q).then(r => r.text()).then(showStatus)
-          .catch(() => { $('status').textContent = 'NO CONNECTION'; });
+// ---- WebSocket: ONE connection to the robot (port 81), opened once and kept open ----
+// Every button / drive command is a short text message on it; the robot answers on it ("word data").
+let ws = null;
+function connect(){
+  ws = new WebSocket('ws://' + location.hostname + ':81/');
+  ws.onopen = () => { $('status').textContent = 'connected'; lastSent = ''; if (!field) wsSend('map'); };
+  ws.onclose = () => { $('status').textContent = 'NO CONNECTION (reconnecting...)'; setTimeout(connect, 1000); };
+  ws.onmessage = e => onMessage(e.data);
+}
+function wsSend(m){
+  if (ws && ws.readyState === 1) { ws.send(m); return true; }
+  if (ws && ws.readyState > 1) $('status').textContent = 'NO CONNECTION (reconnecting...)';   // (still opening: say nothing)
+  return false;
+}
+// a reply from the robot: "status ...", "servo 1", "claw 0", "arm up", "auto 1", "goto ...", "score ...", "map {...}"
+function onMessage(t){
+  const sp = t.indexOf(' '), k = sp < 0 ? t : t.slice(0, sp), d = sp < 0 ? '' : t.slice(sp + 1);
+  if (k === 'status') { showStatus(d); if (d.includes('|')) refreshAnswered(); }   // '|' = answer to Refresh
+  else if (k === 'servo') showServo(d === '1');
+  else if (k === 'claw') showClaw(d === '1');
+  else if (k === 'arm') showArm(d);
+  else if (k === 'auto') showAuto(d === '1');
+  else if (k === 'goto') $('goState').textContent = d;
+  else if (k === 'score') $('scoreState').textContent = d;
+  else if (k === 'map') setMap(JSON.parse(d));
 }
 
-// talk to the robot ONLY when something changes (1 packet = 1 stamina):
-// press = 1 packet, hold = nothing more, release = 1 packet (stop). Sliders: at most 10 sends/s while dragging.
+function send(force){
+  const q = 'cmd ' + v + ' ' + w;
+  if (q === lastSent && !force) return;
+  if (wsSend(q)) { lastSent = q; lastSendTime = Date.now(); }   // not connected: try again next tick
+}
+
+// talk to the robot ONLY when something changes (1 message = 1 packet = 1 stamina):
+// press = 1 packet, hold = nothing more, release = 1 packet (stop).
 setInterval(() => send(false), 100);
 
 // safety: the robot keeps doing the last command, so stop it if you leave the page or lock the phone
@@ -135,32 +148,26 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stopA
 window.addEventListener('pagehide', stopAll);
 
 // health / position / beacon / map: shown from every command reply, or tap Refresh (no automatic polling)
+// Refresh: only ONE at a time. Tapped again while waiting -> one more refresh as soon as the answer comes
+// (taps don't pile up on the robot). No answer within 1 s -> a tap sends again.
+let refreshSentAt = 0, refreshAgain = false;
 function refresh(){
-  fetch('/status').then(r => r.text()).then(showStatus)
-    .catch(() => { $('status').textContent = 'NO CONNECTION'; });
+  if (refreshSentAt && Date.now() - refreshSentAt < 1000) { refreshAgain = true; return; }
+  refreshAgain = false;
+  if (wsSend('status')) refreshSentAt = Date.now();
+}
+function refreshAnswered(){   // the robot answered a Refresh
+  refreshSentAt = 0;
+  if (refreshAgain) refresh();
 }
 
-// stop everything and reset both control sets
+// stop everything: release all buttons
 function stopAll(){
   for (const d in held) { held[d] = false; $(d).classList.remove('on'); }
-  $('v').value = 0; $('w').value = 0; $('vLabel').textContent = '0%'; $('wLabel').textContent = '0%';
   v = 0; w = 0; send(true);
 }
 
-// switch between the two control modes (robot stops when you switch)
-function setMode(m){
-  mode = m;
-  $('modeButtons').style.display = (m === 'buttons') ? '' : 'none';
-  $('modeSliders').style.display = (m === 'sliders') ? '' : 'none';
-  $('tabButtons').classList.toggle('on', m === 'buttons');
-  $('tabSliders').classList.toggle('on', m === 'sliders');
-  try { localStorage.setItem('mode', m); } catch (e) {}
-  stopAll();
-}
-$('tabButtons').onclick = () => setMode('buttons');
-$('tabSliders').onclick = () => setMode('sliders');
-
-// ---- mode 1: arrow pad + W A S D ----
+// ---- arrow pad + W A S D ----
 function updateFromPad(){
   v = (held.up ? 100 : 0) - (held.down ? 100 : 0);
   w = (held.left ? 100 : 0) - (held.right ? 100 : 0);
@@ -168,7 +175,6 @@ function updateFromPad(){
   send(false);
 }
 function press(d, isDown){
-  if (mode !== 'buttons') return;
   if (held[d] !== isDown) { held[d] = isDown; updateFromPad(); }
 }
 for (const d in held) {
@@ -182,27 +188,21 @@ const keys = {w:'up', s:'down', a:'left', d:'right'};
 const typing = e => e.target.tagName === 'INPUT' && e.target.type === 'number';   // typing in the Go-to boxes
 document.addEventListener('keydown', e => { if (typing(e)) return; const d = keys[e.key.toLowerCase()]; if (d) { e.preventDefault(); press(d, true); } });
 document.addEventListener('keyup',   e => { if (typing(e)) return; const d = keys[e.key.toLowerCase()]; if (d) press(d, false); });
-window.addEventListener('blur', () => { if (mode === 'buttons') stopAll(); });
+window.addEventListener('blur', stopAll);
 
-// ---- mode 2: sliders + STOP ----
-$('v').oninput = e => { v = +e.target.value; $('vLabel').textContent = v + '%'; };
-$('w').oninput = e => { w = +e.target.value; $('wLabel').textContent = w + '%'; };
-$('w').onchange = () => { w = 0; $('w').value = 0; $('wLabel').textContent = '0%'; };
-$('stop').onclick = stopAll;
-
-$('auto').onclick  = () => fetch('/auto?on=' + (autoOn ? 0 : 1)).then(r => r.text()).then(t => showAuto(t.trim() === '1'));
-$('servo').onclick = () => fetch('/servo?on=' + (servoOn ? 0 : 1)).then(r => r.text()).then(t => showServo(t.trim() === '1'));
+$('auto').onclick  = () => wsSend('auto ' + (autoOn ? 0 : 1));
+$('servo').onclick = () => wsSend('servo ' + (servoOn ? 0 : 1));
 // claw: tap = close (grab) / open; button turns green while clamped
 let clawClosed = false;
 function showClaw(c){ clawClosed = c; $('claw').textContent = c ? 'Open claw (holding)' : 'Close claw'; $('claw').classList.toggle('on', c); }
-$('claw').onclick = () => fetch('/claw?closed=' + (clawClosed ? 0 : 1)).then(r => r.text()).then(t => showClaw(t.trim() === '1'));
+$('claw').onclick = () => wsSend('claw ' + (clawClosed ? 0 : 1));
 // arm: 3 buttons (up / score / down); the one the arm is going to turns green. Starts up at power-up.
 function showArm(where){
   $('armUp').classList.toggle('on', where === 'up');
   $('armScore').classList.toggle('on', where === 'score');
   $('armDown').classList.toggle('on', where === 'down');
 }
-function moveArm(where){ fetch('/arm?pos=' + where).then(r => r.text()).then(t => showArm(t.trim())); }
+function moveArm(where){ wsSend('arm ' + where); }
 $('armUp').onclick = () => moveArm('up');
 $('armScore').onclick = () => moveArm('score');
 $('armDown').onclick = () => moveArm('down');
@@ -212,24 +212,26 @@ $('go').onclick = () => {
   const x = $('gx').value, y = $('gy').value;
   if (x === '' || y === '') { $('goState').textContent = 'type x and y first'; return; }
   showAuto(false);
-  fetch('/goto?x=' + x + '&y=' + y).then(r => r.text()).then(t => $('goState').textContent = t);
+  wsSend('goto ' + x + ' ' + y);
 };
 // team: which color's goals Score goes to. Kept in the browser's localStorage so a reload doesn't reset it.
 let team = localStorage.getItem('team') || 'red';
 function showTeam(){ $('team').textContent = 'Team: ' + team.toUpperCase(); $('team').className = team; }
 $('team').onclick = () => { team = team === 'red' ? 'blue' : 'red'; localStorage.setItem('team', team); showTeam(); };
 showTeam();
-function scoreGoal(g){ showAuto(false); fetch('/score' + (g ? '?goal=' + g + '&team=' + team : '')).then(r => r.text()).then(t => $('scoreState').textContent = t); }
+function scoreGoal(g){ showAuto(false); wsSend(g ? 'score ' + g + ' ' + team : 'score'); }
 $('scoreLow').onclick = () => scoreGoal('low');
 $('scoreHigh').onclick = () => scoreGoal('high');
 $('scoreStop').onclick = () => scoreGoal('');
-$('goStop').onclick = () => fetch('/goto').then(r => r.text()).then(t => $('goState').textContent = t);   // health + position + beacon + servo + auto + walls, once
+$('faceBeacon').onclick = () => scoreGoal('face');       // turn until the beacon is seen (25 or 662 Hz)
+$('beaconScore').onclick = () => scoreGoal('beacon');    // turn until 25 Hz, then score the low goal
+$('goStop').onclick = () => wsSend('goto');
 
-// ---- field map: shapes from /map (once), robot from the Refresh reply ----
+// ---- field map: shapes from the robot's "map" reply (once), robot from the Refresh reply ----
 let field = null, pose = null, view = null;
 
-function loadMap(){
-  fetch('/map').then(r => r.json()).then(m => {
+function setMap(m){
+  {
     field = m;
     // fit the field in the canvas, same scale in x and y. Turned 180 deg: Vive +x points LEFT, +y points DOWN
     const pts = m.floor.concat(m.platform), c = $('map'), pad = 10;
@@ -239,7 +241,7 @@ function loadMap(){
     c.height = (maxY - minY) * s + 2 * pad;
     view = {X: x => c.width - pad - (x - minX) * s, Y: y => pad + (y - minY) * s};
     drawMap();
-  }).catch(() => { $('zone').textContent = 'map not loaded'; });
+  }
 }
 
 function drawMap(){
@@ -286,9 +288,6 @@ function showPose(t){
   drawMap();
 }
 
-let saved = 'buttons';
-try { saved = localStorage.getItem('mode') || 'buttons'; } catch (e) {}
-setMode(saved);
-loadMap();
+connect();   // open the WebSocket; the map is asked for as soon as it's open
 </script></body></html>
 )rawliteral";

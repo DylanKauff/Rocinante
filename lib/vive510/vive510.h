@@ -35,6 +35,7 @@ private:
   uint32_t m_flashFalling;   // EDITED (Rocinante): end of the last sync flash; sweeps are timed from it
   volatile uint32_t m_lastSweepUs = 0;   // EDITED (Rocinante): when the last x/y was stored (micros)
   int m_spurious;
+  volatile uint32_t m_edges = 0;   // EDITED (Rocinante): interrupts so far (diagnostic: interrupts / s)
 
   int isJPulse(uint32_t pulsewidth);
   int isKPulse(uint32_t pulsewidth);
@@ -44,7 +45,8 @@ public:
   Vive510(int pin);
   uint16_t xCoord();
   uint16_t yCoord();
-  uint32_t lastSweepUs();   // EDITED (Rocinante): micros() of the last x/y stored; old = Vive blocked
+  uint32_t lastSweepUs();
+  uint32_t edges() { return m_edges; }   // EDITED (Rocinante): interrupts so far   // EDITED (Rocinante): micros() of the last x/y stored; old = Vive blocked
   uint32_t sync(int);
   int status();
   void stop();

@@ -19,6 +19,8 @@ const char* Score::stepName() {
     case DRIVE_IN: return "driving in";
     case AT_WALL:  return "at the wall: arm to score";
     case RELEASE:  return "releasing";
+    case SPIN_BEACON: return goal == FACE_BEACON ? "turning until the beacon is seen" : "turning until 25 Hz";
+    case BEACON_BACK: return "turning back (overshoot)";
     default:       return "idle";
   }
 }
@@ -30,7 +32,14 @@ void Score::goToStep(ScoreStep s) {
   Serial.printf("score  %s\n", message.c_str());
 }
 
-bool Score::start(GoalType type, bool red) {
+bool Score::start(GoalType type, bool isRed) {
+  red = isRed;
+  if (type == FACE_BEACON || type == BEACON_LOW_GOAL) {   // beacon turns: no Vive needed to start
+    goal = type;
+    goalName = type == FACE_BEACON ? "face beacon" : "beacon + score";
+    goToStep(SPIN_BEACON);
+    return true;
+  }
   if (!pose.valid) {
     message = "no Vive fix yet";
     return false;
@@ -124,6 +133,37 @@ void Score::update() {
     case ARM:       // robot still: wait for the arm to get all the way down
       if (arm.servo.angle == arm.targetDeg()) goToStep(DRIVE_IN);
       return;
+
+    // ---------------- beacon ----------------
+    case SPIN_BEACON: {   // turn LEFT in place (high goal turn speed) until the beacon shows what we want
+      bool seen = goal == FACE_BEACON ? beacon.freq != 0 : beacon.freq == LOW_GOAL_HZ;
+      if (seen) {
+        Serial.printf("score  beacon %d Hz: turn back %lu ms\n", beacon.freq, beaconBackMs);
+        seenHz = beacon.freq;
+        goToStep(BEACON_BACK);
+        return;
+      }
+      drive.set(0, pose.turnSign * goTo.maxTurn * 2 / 3);   // same as the high goal's 90 deg turn
+      return;
+    }
+
+    case BEACON_BACK: {   // turn back RIGHT, same speed, for beaconBackMs (the beacon lags -> it overshot)
+      if (inStep < beaconBackMs) {
+        drive.set(0, -pose.turnSign * goTo.maxTurn * 2 / 3);
+        return;
+      }
+      drive.stop();
+      if (goal == BEACON_LOW_GOAL) {   // 25 Hz: the low goal is live -> score it
+        if (!start(LOW_GOAL, red)) {   // no Vive fix: can't go to A
+          step = SCORE_IDLE;
+          message = "beacon + score: saw 25 Hz, but no Vive fix";
+        }
+        return;
+      }
+      step = SCORE_IDLE;
+      message = "face beacon: facing it (" + String(seenHz) + " Hz)";
+      return;
+    }
 
     // ---------------- both ----------------
     case DRIVE_IN: {   // straight forward, holding the heading, for DRIVE_IN_MS, then stop

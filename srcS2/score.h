@@ -18,6 +18,11 @@
 //   DRIVE_IN  straight forward for 3 s at the same speed as the low goal's B -> wall (2/3 of Go-to's), then stop
 //   RELEASE   claw opens fully, wait 0.5 s. Done.
 //
+// FACE BEACON: turn in place LEFT (same speed as the high goal's turn) until the beacon reads anything (25 or 662 Hz),
+//   then stop.  SPIN_BEACON
+//   The beacon reading lags, so it overshoots: turn back RIGHT, same speed, for beaconBackMs, then stop.  BEACON_BACK
+// BEACON + SCORE: same turn (and turn back), but only stops at 25 Hz (low goal live), then scores the LOW goal.
+//
 // Any drive command / STOP / Autonomous / Go-to ends it. A step taking too long = give up (stop).
 #pragma once
 #include "drive.h"
@@ -28,9 +33,10 @@
 #include "arm.h"
 #include "claw.h"
 #include "tof_link.h"
+#include "beacon.h"
 
-enum GoalType { LOW_GOAL, HIGH_GOAL };
-enum ScoreStep { SCORE_IDLE, GO_A, GO_B, WALL, TURN, ARM, DRIVE_IN, AT_WALL, RELEASE };
+enum GoalType { LOW_GOAL, HIGH_GOAL, FACE_BEACON, BEACON_LOW_GOAL };
+enum ScoreStep { SCORE_IDLE, GO_A, GO_B, WALL, TURN, ARM, DRIVE_IN, AT_WALL, RELEASE, SPIN_BEACON, BEACON_BACK };
 
 struct Score {
   DiffDrive& drive;
@@ -41,6 +47,7 @@ struct Score {
   Arm& arm;
   Claw& claw;
   TofLink& tof;
+  Beacon& beacon;     ///< IR beacon (face beacon / beacon + score).
 
   // ---- low goal ----
   MapPoint redLowA;       ///< Red low goal, point A: out in front of the goal (Vive units).
@@ -51,6 +58,8 @@ struct Score {
   float highRedX;         ///< Red team: wall-follow until the robot's x crosses this (Vive units).
   float highBlueX;        ///< Blue team: same.
   float highMaxY;         ///< ... and only counts while y is smaller than this (Vive units).
+  // ---- beacon ----
+  unsigned long beaconBackMs;   ///< After the beacon is seen: turn back right this long (ms) to undo the overshoot.
 
   ScoreStep step = SCORE_IDLE;
   GoalType goal = LOW_GOAL;
@@ -59,6 +68,8 @@ struct Score {
   MapPoint lowA = {0, 0}, lowB = {0, 0};   // this run's low goal points
   float stopX = 0;               // this run's high goal x
   float lastX = 0;               // x last loop (to see it cross stopX)
+  int seenHz = 0;                // beacon frequency it stopped on
+  bool red = true;               // this run's team (beacon + score starts the low goal with it)
   unsigned long stepStart = 0, lastPrint = 0;
   String message = "--";         // for the web page
 

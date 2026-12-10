@@ -27,6 +27,7 @@ Vive510::Vive510(int pin) {
 }
 
 void IRAM_ATTR Vive510::pulseISR(uint32_t us) {
+    m_edges++;   // EDITED (Rocinante): count interrupts (diagnostic)
     if (digitalRead(m_pin)==HIGH) {
       m_usRising = us;
     }

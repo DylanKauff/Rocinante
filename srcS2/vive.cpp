@@ -31,7 +31,10 @@ void Vive::update() {
 
   if (printMs && millis() - lastPrint >= printMs) {
     lastPrint = millis();
-    Serial.printf("vive pin %d: x %u  y %u\n", pin, x, y);
+    uint32_t e = lib.edges();   // DIAGNOSTIC: interrupts per second (normal: ~1000-2000)
+    Serial.printf("vive pin %d: x %u  y %u  | interrupts/s %lu\n", pin, x, y,
+                  (unsigned long)((e - lastEdges) * 1000 / printMs));
+    lastEdges = e;
   }
 }
 
