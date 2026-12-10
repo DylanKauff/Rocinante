@@ -1,7 +1,7 @@
 // ESP32-C3 program: 3x VL53L0X ToF (left, front, right) on one I2C bus.
 // Every ~100 ms: read all three, print them, and send them to the robot over ESP-NOW (wireless).
 // Run:  pio run -e c3 -t upload -t monitor
-// Wiring: SDA 6, SCL 7, XSHUT left = GPIO 8, front = GPIO 4, right = GPIO 10.
+// Wiring: SDA 6, SCL 7, XSHUT left = GPIO 4, front = GPIO 8, right = GPIO 10.
 // All sensors start at address 0x29, so they're turned on one at a time and moved to 0x30 / 0x31 / 0x32.
 // A sensor that doesn't answer is skipped and always reads 0 (the others keep working).
 
@@ -14,8 +14,8 @@
 
 constexpr int SDA_PIN = 6;
 constexpr int SCL_PIN = 7;
-constexpr int XSHUT_LEFT  = 8;
-constexpr int XSHUT_FRONT = 4;
+constexpr int XSHUT_LEFT  = 4;    // swapped with front: the sensor on GPIO 8 faces forward (checked on the robot)
+constexpr int XSHUT_FRONT = 8;
 constexpr int XSHUT_RIGHT = 10;
 constexpr uint16_t MAX_MM = 2000;   // readings past this (or timeouts) are sent as 0 = nothing seen
 

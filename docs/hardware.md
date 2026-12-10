@@ -81,13 +81,13 @@ Code: `srcC3/main.cpp` (env `c3`). Reads the three sensors one at a time, ~10x/s
 |---|---|---|
 | **6** | I2C **SDA** → all 3 ToF sensors | shared bus |
 | **7** | I2C **SCL** → all 3 ToF sensors | shared bus |
-| **8** | **LEFT** ToF XSHUT | strapping pin: fine here, the sensor's pull-up holds it high at boot |
-| **4** | **FRONT** ToF XSHUT | |
+| **8** | **FRONT** ToF XSHUT | strapping pin: fine here, the sensor's pull-up holds it high at boot |
+| **4** | **LEFT** ToF XSHUT | |
 | **10** | **RIGHT** ToF XSHUT | |
 | 3V3 | VIN of all 3 sensors | |
 | GND | GND of all 3 sensors | |
 
-Left/right sides are what the code assumes for the two original sensors (XSHUT 8 and 10). Check with the C3's serial
+Front (XSHUT 8) checked on the robot; left (XSHUT 4) and right (XSHUT 10) are what the code assumes. Check with the C3's serial
 (wave a hand at each sensor); wrong side → swap the `XSHUT_` numbers at the top of `srcC3/main.cpp`.
 
 **Why XSHUT:** every VL53L0X starts at the **same I2C address (0x29)**. At startup the C3 holds all of them off, then turns

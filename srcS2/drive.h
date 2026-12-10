@@ -11,7 +11,8 @@ struct Motor {
   int dir = 1;   // last direction commanded: +1 forward, -1 reverse (gives the encoder its sign)
 
   void begin();
-  void set(float power);   // -1 full reverse, 0 stop, 1 full forward
+  void set(float power);   // -1 full reverse, 0 coast (free-wheel), 1 full forward
+  void brake();            // stop hard: both H-bridge outputs high = motor shorted, wheel stops in a few cm
 };
 
 // Wheel encoder: its own interrupt on each rising edge, counting into its own counter (nothing shared
@@ -50,14 +51,13 @@ struct DiffDrive {
   Encoder &leftEnc, &rightEnc;
   Pid &leftPid, &rightPid;
   unsigned long controlMs;   ///< PID runs every controlMs (ms).
-  float accel;               ///< Wheel speed change limit, up AND down (counts/s per second). Lower = smoother. stop() skips it.
+  unsigned long printMs;     ///< Print target vs real speed + power of each wheel every printMs (ms). 0 = off.
 
   float leftTarget = 0, rightTarget = 0;   // what set() asked for
-  float leftRamp = 0, rightRamp = 0;       // targets the PID actually gets: slide toward leftTarget/rightTarget
-  unsigned long lastControl = 0;
+  unsigned long lastControl = 0, lastPrint = 0;
 
   void begin();                          // once in setup()
-  void set(float speed, float turn);     // counts/s; turn + = left, - = right. Wheels slide there (accel)
+  void set(float speed, float turn);     // counts/s; turn + = left, - = right
   void stop();                           // safety stop: wheels to 0 at once, no ramp
   void update();                         // every loop(): PID step every controlMs
   long turnCounts();                     // rotation since power-on in encoder counts (+ = left)

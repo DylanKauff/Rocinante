@@ -16,4 +16,5 @@ struct Claw {
 
   void begin();                  // once in setup(), after both servos' begin(): open
   void setClosed(bool close);    // true = clamp, false = open
+  void openHalf();               // halfway between closed and open (low goal: a full open can catch on the goal)
 };

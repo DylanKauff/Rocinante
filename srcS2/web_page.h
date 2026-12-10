@@ -24,9 +24,10 @@ static const char PAGE[] = R"rawliteral(
   input[type=range]{width:100%;height:40px}
   #stop{width:100%;font-size:24px;padding:14px;border:0;border-radius:8px;margin:4px 0 20px;background:#c62828;color:#fff}
   .half{display:flex;gap:8px}
+  #gx,#gy{width:30%;font-size:18px;padding:10px;border:0;border-radius:8px;background:#333;color:#eee}
   .half button,#readBeacon,#servo,#auto,#claw{flex:1;font-size:18px;padding:14px;border:0;border-radius:8px;background:#444;color:#eee}
   #readBeacon,#servo,#auto{width:100%;margin-top:8px}
-  #servo.on,#auto.on,#live.on,#claw.on,.arm.on{background:#2e7d32}
+  #servo.on,#auto.on,#claw.on,.arm.on{background:#2e7d32}
   #map{width:100%;background:#222;border-radius:8px;margin-top:6px}
   #zone{font-size:20px}
   #beacon,#health,#pos,#walls{font-size:22px}
@@ -57,6 +58,15 @@ static const char PAGE[] = R"rawliteral(
 </div>
 
 <div class="row"><button id="auto">Autonomous: --</button></div>
+<!-- go to a Vive coordinate: type x y (same numbers as Position), Go. Any drive button / STOP ends it -->
+<div class="row">Go to (Vive x, y):
+  <div class="half"><input id="gx" type="number" placeholder="x"><input id="gy" type="number" placeholder="y">
+    <button id="go">Go</button><button id="goStop">Stop</button></div>
+  <span id="goState">--</span></div>
+<!-- score: lines up in front of the nearest goal, drives straight in, drops, backs out. STOP / any drive ends it -->
+<div class="row half"><button id="scoreLow">Score low goal</button><button id="scoreHigh">Score high goal</button>
+  <button id="scoreStop">Stop</button></div>
+<div class="row"><span id="scoreState">--</span></div>
 <div class="row">Walls (mm): <span id="walls">--</span></div>
 
 <div class="row">Health: <span id="health">--</span></div>
@@ -69,11 +79,10 @@ static const char PAGE[] = R"rawliteral(
 <div class="row half"><button id="claw">Close claw</button></div>
 <div class="row half"><button class="arm on" id="armUp">Arm up</button><button class="arm" id="armScore">Arm score</button><button class="arm" id="armDown">Arm down</button></div>
 
-<!-- field map + robot. Live polls /pose 4x/s: every poll costs 1 stamina, so it's off until you tap it -->
+<!-- field map + robot: the robot is drawn where it was at the last Refresh (no automatic polling = no stamina) -->
 <div class="row">Map: <span id="zone">--</span>
   <canvas id="map" width="400" height="200"></canvas>
-  <div class="half"><button id="live">Live map: OFF</button><button id="mark">Mark</button></div>
-  <div class="hint" id="poseText">Mark = print the robot center's Vive x, y (to survey map corners)</div></div>
+  <div class="hint" id="poseText">tap Refresh to show the robot</div></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -93,7 +102,9 @@ function showAuto(on){ autoOn = on; $('auto').textContent = 'Autonomous: ' + (on
 
 // reply from /cmd or /status: "beacon,health,x,y,servo,auto,left,front,right"
 function showStatus(t){
-  const [b, h, x, y, s, a, l, f, r] = t.trim().split(',');
+  const [st, ps] = t.trim().split('|');   // /status also carries the pose after '|' (for the map)
+  if (ps) showPose(ps);
+  const [b, h, x, y, s, a, l, f, r] = st.split(',');
   if (s !== undefined) showServo(s === '1');
   if (a !== undefined) showAuto(a === '1');
   if (r !== undefined) $('walls').textContent = 'L ' + l + '   F ' + f + '   R ' + r + '   (0 = nothing)';
@@ -120,7 +131,7 @@ setInterval(() => send(false), 100);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopAll(); });
 window.addEventListener('pagehide', stopAll);
 
-// health / position / beacon: shown from every command reply, or tap Refresh (no automatic polling)
+// health / position / beacon / map: shown from every command reply, or tap Refresh (no automatic polling)
 function refresh(){
   fetch('/status').then(r => r.text()).then(showStatus)
     .catch(() => { $('status').textContent = 'NO CONNECTION'; });
@@ -165,8 +176,9 @@ for (const d in held) {
   b.addEventListener('contextmenu', e => e.preventDefault());
 }
 const keys = {w:'up', s:'down', a:'left', d:'right'};
-document.addEventListener('keydown', e => { const d = keys[e.key.toLowerCase()]; if (d) { e.preventDefault(); press(d, true); } });
-document.addEventListener('keyup',   e => { const d = keys[e.key.toLowerCase()]; if (d) press(d, false); });
+const typing = e => e.target.tagName === 'INPUT' && e.target.type === 'number';   // typing in the Go-to boxes
+document.addEventListener('keydown', e => { if (typing(e)) return; const d = keys[e.key.toLowerCase()]; if (d) { e.preventDefault(); press(d, true); } });
+document.addEventListener('keyup',   e => { if (typing(e)) return; const d = keys[e.key.toLowerCase()]; if (d) press(d, false); });
 window.addEventListener('blur', () => { if (mode === 'buttons') stopAll(); });
 
 // ---- mode 2: sliders + STOP ----
@@ -191,21 +203,33 @@ function moveArm(where){ fetch('/arm?pos=' + where).then(r => r.text()).then(t =
 $('armUp').onclick = () => moveArm('up');
 $('armScore').onclick = () => moveArm('score');
 $('armDown').onclick = () => moveArm('down');
-$('readBeacon').onclick = refresh;   // health + position + beacon + servo + auto + walls, once
+$('readBeacon').onclick = refresh;
+// go to: send the typed Vive coordinate; Stop (or any drive command) ends it
+$('go').onclick = () => {
+  const x = $('gx').value, y = $('gy').value;
+  if (x === '' || y === '') { $('goState').textContent = 'type x and y first'; return; }
+  showAuto(false);
+  fetch('/goto?x=' + x + '&y=' + y).then(r => r.text()).then(t => $('goState').textContent = t);
+};
+function scoreGoal(g){ showAuto(false); fetch('/score' + (g ? '?goal=' + g : '')).then(r => r.text()).then(t => $('scoreState').textContent = t); }
+$('scoreLow').onclick = () => scoreGoal('low');
+$('scoreHigh').onclick = () => scoreGoal('high');
+$('scoreStop').onclick = () => scoreGoal('');
+$('goStop').onclick = () => fetch('/goto').then(r => r.text()).then(t => $('goState').textContent = t);   // health + position + beacon + servo + auto + walls, once
 
-// ---- field map: shapes from /map (once), robot from /pose ----
-let field = null, pose = null, liveTimer = null, view = null;
+// ---- field map: shapes from /map (once), robot from the Refresh reply ----
+let field = null, pose = null, view = null;
 
 function loadMap(){
   fetch('/map').then(r => r.json()).then(m => {
     field = m;
-    // fit the field in the canvas, same scale in x and y (Vive y points up)
+    // fit the field in the canvas, same scale in x and y. Turned 180 deg: Vive +x points LEFT, +y points DOWN
     const pts = m.floor.concat(m.platform), c = $('map'), pad = 10;
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     const s = (c.width - 2 * pad) / (maxX - minX);
     c.height = (maxY - minY) * s + 2 * pad;
-    view = {X: x => pad + (x - minX) * s, Y: y => c.height - pad - (y - minY) * s};
+    view = {X: x => c.width - pad - (x - minX) * s, Y: y => pad + (y - minY) * s};
     drawMap();
   }).catch(() => { $('zone').textContent = 'map not loaded'; });
 }
@@ -235,7 +259,7 @@ function drawMap(){
     if (x && y) { g.beginPath(); g.arc(X(x), Y(y), 3, 0, 7); g.fill(); }
   });
   if (!pose.valid) return;
-  const a = pose.deg * Math.PI / 180, px = X(pose.x), py = Y(pose.y), L = 14;   // robot: arrow pointing forward
+  const a = pose.deg * Math.PI / 180 + Math.PI, px = X(pose.x), py = Y(pose.y), L = 14;   // robot: arrow pointing forward
   g.beginPath();
   g.moveTo(px + L * Math.cos(a), py - L * Math.sin(a));
   g.lineTo(px + 0.6 * L * Math.cos(a + 2.5), py - 0.6 * L * Math.sin(a + 2.5));
@@ -243,7 +267,7 @@ function drawMap(){
   g.closePath(); g.fillStyle = pose.slip ? '#ff5252' : '#69f0ae'; g.fill();   // red = slipping
 }
 
-// reply from /pose or /mark: "valid,x,y,deg,leftX,leftY,rightX,rightY,zone,slipping,spacing,errMm"
+// pose part of the /status reply: "valid,x,y,deg,leftX,leftY,rightX,rightY,zone,slipping,spacing,errMm"
 function showPose(t){
   const v = t.trim().split(',');
   pose = {valid: v[0] === '1', x: +v[1], y: +v[2], deg: +v[3], lx: +v[4], ly: +v[5], rx: +v[6], ry: +v[7],
@@ -253,19 +277,6 @@ function showPose(t){
                               ' mm   |  Vive spacing ' + pose.spacing;
   drawMap();
 }
-function getPose(){
-  fetch('/pose').then(r => r.text()).then(showPose).catch(() => { $('status').textContent = 'NO CONNECTION'; });
-}
-$('live').onclick = () => {
-  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
-  else liveTimer = setInterval(getPose, 250);
-  $('live').textContent = 'Live map: ' + (liveTimer ? 'ON' : 'OFF');
-  $('live').classList.toggle('on', !!liveTimer);
-};
-$('mark').onclick = () => fetch('/mark').then(r => r.text()).then(t => {
-  showPose(t);
-  $('poseText').textContent = 'MARK  x ' + pose.x + '  y ' + pose.y + '  (also printed to serial)';
-});
 
 let saved = 'buttons';
 try { saved = localStorage.getItem('mode') || 'buttons'; } catch (e) {}

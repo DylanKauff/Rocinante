@@ -1,12 +1,5 @@
 #include "vive.h"
 
-// Middle value of three.
-static uint32_t med3(uint32_t a, uint32_t b, uint32_t c) {
-  if (a <= b && a <= c) return (b <= c) ? b : c;
-  if (b <= a && b <= c) return (a <= c) ? a : c;
-  return (a <= b) ? a : b;
-}
-
 void Vive::begin() {
   lib.begin();
   Serial.println("Vive trackers= started");
@@ -20,17 +13,19 @@ void Vive::update() {
   // No new sweep for staleMs -> not valid, and re-sync until the light comes back.
   bool fresh = micros() - lib.lastSweepUs() < staleMs * 1000;
   if (lib.status() == VIVE_RECEIVING && fresh) {
-    oldx2 = oldx1; oldy2 = oldy1;
-    oldx1 = x0;    oldy1 = y0;
-    x0 = lib.xCoord();
-    y0 = lib.yCoord();
-    x = med3(x0, oldx1, oldx2);
-    y = med3(y0, oldy1, oldy2);
-    if (x > maxCoord || y > maxCoord || x < minCoord || y < minCoord) { x = 0; y = 0; }
+    uint16_t rx = lib.xCoord(), ry = lib.yCoord();
+    bool inRange = rx >= minCoord && rx <= maxCoord && ry >= minCoord && ry <= maxCoord;
+    if (inRange) {   // out of range = glitch: skip it, keep the last result
+      histX[histNext] = rx;
+      histY[histNext] = ry;
+      histNext = (histNext + 1) % N;
+      if (histCount < N) histCount++;
+      average();
+    }
   } else {
     x = 0;
     y = 0;
-    oldx1 = oldx2 = oldy1 = oldy2 = x0 = y0 = 0;   // start the median fresh when it comes back
+    histCount = 0;   // start fresh when the light comes back
     lib.sync(5);
   }
 
@@ -38,4 +33,33 @@ void Vive::update() {
     lastPrint = millis();
     Serial.printf("vive pin %d: x %u  y %u\n", pin, x, y);
   }
+}
+
+void Vive::average() {
+  if (histCount < N) {   // not N readings yet since (re)starting: not valid
+    x = 0;
+    y = 0;
+    return;
+  }
+  // average of all N
+  float mx = 0, my = 0;
+  for (int i = 0; i < N; i++) { mx += histX[i]; my += histY[i]; }
+  mx /= N;
+  my /= N;
+  // the outlier = the reading farthest from that average
+  int worst = 0;
+  float worstDist = -1;
+  for (int i = 0; i < N; i++) {
+    float d = hypot(histX[i] - mx, histY[i] - my);
+    if (d > worstDist) { worstDist = d; worst = i; }
+  }
+  // average of the other N-1
+  float sx = 0, sy = 0;
+  for (int i = 0; i < N; i++) {
+    if (i == worst) continue;
+    sx += histX[i];
+    sy += histY[i];
+  }
+  x = (uint16_t)lround(sx / (N - 1));
+  y = (uint16_t)lround(sy / (N - 1));
 }

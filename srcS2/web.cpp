@@ -29,6 +29,8 @@ void WebControl::begin() {
   server.on("/cmd", [this] {
     tophat.countPacket();
     if (autonomous.running()) autonomous.stop();
+    if (score.running()) score.stop();
+    if (goTo.running()) goTo.stop();
     float v = server.arg("v").toFloat();   // speed %: + forward
     float w = server.arg("w").toFloat();   // turn %: + left
     drive.set(v * maxSpeed / 100.0, w * maxTurn / 100.0);
@@ -65,39 +67,53 @@ void WebControl::begin() {
     server.send(200, "text/plain", String(beacon.freq));
   });
 
-  // "/status" -> "beacon,health,x,y,servo,auto,left,front,right"
+  // "/status" (Refresh) -> "beacon,health,x,y,servo,auto,left,front,right|<pose for the map>"
   server.on("/status", [this] {
     tophat.countPacket();
-    server.send(200, "text/plain", status());
+    server.send(200, "text/plain", status() + "|" + poseText());
   });
 
   // "/auto?on=1|0" -> autonomous on/off, reply with the new state
   server.on("/auto", [this] {
     tophat.countPacket();
+    if (score.running()) score.stop();
+    if (goTo.running()) goTo.stop();
     if (server.arg("on") == "1") autonomous.start();
     else autonomous.stop();
     server.send(200, "text/plain", autonomous.running() ? "1" : "0");
+  });
+
+  // "/goto?x=..&y=.." -> drive to that Vive coordinate; "/goto" with no x/y -> stop. Reply: what it's doing.
+  server.on("/goto", [this] {
+    tophat.countPacket();
+    if (autonomous.running()) autonomous.stop();
+    if (score.running()) score.stop();
+    if (server.hasArg("x") && server.hasArg("y")) {
+      goTo.start(server.arg("x").toFloat(), server.arg("y").toFloat());
+      String reply = "going to (" + server.arg("x") + ", " + server.arg("y") + ")";
+      if (!pose.valid) reply += " -- waiting for a Vive fix";
+      else reply += ", " + String((int)goTo.distanceMm()) + " mm away";
+      server.send(200, "text/plain", reply);
+    } else {
+      goTo.stop();
+      server.send(200, "text/plain", "stopped");
+    }
+  });
+
+  // "/score?goal=low|high" -> score in the nearest goal of that type; "/score" alone -> stop. Reply: what it's doing.
+  server.on("/score", [this] {
+    tophat.countPacket();
+    if (autonomous.running()) autonomous.stop();
+    String g = server.arg("goal");
+    if (g == "low" || g == "high") score.start(g == "low" ? LOW_GOAL : HIGH_GOAL);
+    else score.stop();
+    server.send(200, "text/plain", score.message);
   });
 
   // "/map" -> the field map, sent once when the page opens
   server.on("/map", [this] {
     tophat.countPacket();
     server.send(200, "application/json", field.json());
-  });
-
-  // "/pose" -> robot pose for the map (the page asks 4x/s while Live map is on)
-  server.on("/pose", [this] {
-    tophat.countPacket();
-    server.send(200, "text/plain", poseText());
-  });
-
-  // "/mark" -> same as /pose, also printed to serial: put the robot's center on a map corner, tap Mark
-  server.on("/mark", [this] {
-    tophat.countPacket();
-    Serial.printf("MARK  x %d  y %d  heading %d deg  (left Vive %u,%u  right Vive %u,%u)\n", (int)pose.x,
-                  (int)pose.y, (int)pose.headingDeg(), pose.viveLeft.x, pose.viveLeft.y, pose.viveRight.x,
-                  pose.viveRight.y);
-    server.send(200, "text/plain", poseText());
   });
 
   server.begin();

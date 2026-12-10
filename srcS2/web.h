@@ -1,7 +1,7 @@
 // Web control: the robot makes its own WiFi (open, no password) and serves a phone page.
 //   /  page    /cmd?v=..&w=..  drive (% speed, % turn; also ends autonomous)
-//   /servo?on=1|0  servo sweep    /claw?closed=1|0  claw    /arm?pos=up|score|down  arm    /auto?on=1|0  autonomous    /beacon    /status
-//   /map  field map (JSON)    /pose  robot pose for the map    /mark  same + printed to serial (for surveying)
+//   /servo?on=1|0  servo sweep    /claw?closed=1|0  claw    /arm?pos=up|score|down  arm    /auto?on=1|0  autonomous    /goto?x=..&y=..  drive there (/goto alone = stop)    /score?goal=low|high  score (/score alone = stop)    /beacon    /status
+//   /map  field map (JSON)    /status  readouts + the pose for the map (Refresh)
 // Every request = 1 WiFi packet for the Top Hat.
 #pragma once
 #include <Arduino.h>
@@ -16,6 +16,8 @@
 #include "tophat.h"
 #include "tof_link.h"
 #include "autonomous.h"
+#include "go_to.h"
+#include "score.h"
 
 struct WebControl {
   DiffDrive& drive;        ///< Drivetrain the page drives.
@@ -28,6 +30,8 @@ struct WebControl {
   Arm& arm;                ///< Arm (up / score / down buttons).
   TofLink& tof;            ///< ToF distances (readout).
   Autonomous& autonomous;  ///< Autonomous (on/off button).
+  GoTo& goTo;              ///< Go to a typed Vive coordinate (Go / Stop).
+  Score& score;            ///< Score low / high goal buttons.
   const char* ssid;        ///< WiFi network name (open, no password).
   int channel;             ///< WiFi channel (1-13). Must match ROBOT_WIFI_CHANNEL in srcC3/main.cpp.
   float maxSpeed;          ///< Wheel speed at 100% on the page (counts/s).

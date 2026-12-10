@@ -12,6 +12,8 @@
 #include "tophat.h"
 #include "tof_link.h"
 #include "autonomous.h"
+#include "go_to.h"
+#include "score.h"
 #include "web.h"
 
 // ============================== robot setup ==============================
@@ -21,12 +23,13 @@ Motor   leftMotor {.in1 = 25, .in2 = 26, .pwmHz = 1000};
 Motor   rightMotor{.in1 = 32, .in2 = 33, .pwmHz = 1000};
 Encoder leftEnc   {.motor = leftMotor,  .pin = 34, .minGapUs = 100};
 Encoder rightEnc  {.motor = rightMotor, .pin = 35, .minGapUs = 100};
-Pid leftPid{.kp = 0.001, .ki = 0, .kd = 0};  // speed surges up/down? lower. Too slow to reach speed? raise
-Pid rightPid{.kp = 0.001, .ki = 0, .kd = 0};
+Pid leftPid{.kp = 0.00035, .ki = 0, .kd = 0};  // speed surges up/down? lower. Too slow to reach speed? raise
+Pid rightPid{.kp = 0.00035, .ki = 0, .kd = 0};
 DiffDrive drive{.leftMotor = leftMotor, .rightMotor = rightMotor,
                 .leftEnc   = leftEnc,   .rightEnc   = rightEnc,
                 .leftPid   = leftPid,   .rightPid   = rightPid,
-                .controlMs = 50,    .accel      = 2000};
+                .controlMs = 50,
+                .printMs   = 200};   // print target vs real wheel speed (counts/s) every 200 ms. 0 = off
 
 // IR sensor servo + its sweep
 ServoMotor irServo{.pin = 4, .rangeDeg = 270, .minUs = 500, .maxUs = 2500, .freqHz = 50};
@@ -60,14 +63,16 @@ Pose pose{.viveLeft = viveLeft, .viveRight = viveRight, .leftEnc = leftEnc, .rig
           .wheelDiameterMm    = 60,     // drive wheel diameter (mm)
           .countsPerOutputRev = 700,    // encoder spec: counts per gearbox output (wheel) turn (16 per motor turn)
           .countsDivider      = 1,      // measured (motor test "r"): 700 of our edges = 1 wheel turn, so no divide
-          .trackMm            = 182.5,  // left tread center -> right tread center (mm)
+          .trackMm            = 274,    // EFFECTIVE track (mm): 182.5 real x ~1.5 for the front wheels skidding. Calibrate:
+                                        // spin 360 under the Vive, pose print "turned wheels A vive B" -> trackMm x A/B
           .viveSpacingMm      = 175,    // left Vive center -> right Vive center (mm)
-          .viveForwardMm      = 0,      // Vives' midpoint -> axle center the robot turns around (mm); 0 = on the axle
+          .viveForwardMm      = 44,     // Vives' midpoint -> point the robot pivots around (mm). Skid: between the rear axle (0)
+                                        // and front wheels (88.9). Spin + Refresh: map dot circles? adjust until it stays put
           .vivePerMm          = 1.5,    // PLACEHOLDER: Mark distance redBottom->blueBottom (Vive units) / 3570.6 mm
           .turnSign           = 1,      // spin left but the map arrow turns right? -> -1
           // ---- tune only when a problem shows up ----
           .wheelErrMm  = 50,   // wheel drift per 1 m driven (mm). Bigger = trust Vives more. Pose lags/jumps on correction? raise
-          .wheelErrDeg = 20,   // wheel heading drift per 360 deg turned (deg). Same idea for the arrow's direction
+          .wheelErrDeg = 60,   // wheel heading drift per 360 deg turned (deg). Same idea for the arrow's direction
           .viveErrMm   = 10,   // Vive noise (mm). Bigger = trust wheels more. Robot still but pose jitters? raise
           .slipMm      = 80,   // Vive this far from the estimate (mm) = suspicious. SLIPPING in normal driving? raise. Shoves missed? lower
           .slipDeg     = 15,   // same, for heading (deg)
@@ -80,9 +85,9 @@ Pose pose{.viveLeft = viveLeft, .viveRight = viveRight, .leftEnc = leftEnc, .rig
 // Field map (Vive units), built from 4 corner Marks + the field's dimensions (mm).
 // Lighthouse moved? Re-Mark only the 4 corners (robot backed into each). Picture + field frame: field_map.h.
 FieldMap field{
-    .redBottom = {1070, 1140}, .blueBottom = {6690, 1140},   // PLACEHOLDERS: tap Mark in each corner
-    .blueTop   = {6690, 3260}, .redTop     = {1070, 3260},
-    .markBackMm = 44.5, .markSideMm = 88.9,                    // robot backed in: Vives 1.75 in from back, 3.5 in from side
+    .redBottom = {6200, 4750}, .blueBottom = {1750, 4750},   // PLACEHOLDERS: tap Mark in each corner
+    .blueTop   = {1750, 2700}, .redTop     = {6200, 2700},
+    .markBackMm = 88.5, .markSideMm = 88.9,                    // robot backed in: pivot 1.75 in + viveForwardMm from back, 3.5 in from side
     .lengthMm = 3657.6, .widthMm = 1524,                       // 144 x 60 in (rules)
     .rampStartMm = 419.1, .rampLengthMm = 952.5, .rampDepthMm = 520.7,   // 16.5, 37.5 in (rules), 20.5 in (measured)
     .lowGoalCenterMm = 749.3, .lowGoalWidthMm = 127,           // 29.5 in from bottom wall, 5 in wide
@@ -101,9 +106,36 @@ Autonomous autonomous{.drive = drive, .tof = tof,
                       .cornerTurn = 150,     // left turn at frontStopMm (counts/s). Bigger = tighter corners
                       .noWallMm = 400};      // right ToF sees nothing = wall this far -> firm right curve (mm)
 
+// Go to a Vive coordinate typed on the web page (uses the pose above)
+GoTo goTo{.drive = drive, .pose = pose,
+          .speed    = 350,   // forward speed far from the target (counts/s)
+          .turnGain = 4,     // turn per degree off target (counts/s per deg). Wiggles? lower. Turns lazily? raise
+          .maxTurn  = 250,   // cap on turning (counts/s). Skid steer needs more push to turn. Turns stall? raise
+          .minSpeed = 250,   // always roll forward at least this while turning (counts/s). = maxTurn: inner wheel stops,
+                             // robot arcs around it instead of a skid spin. Swings too wide? lower (inner wheel reverses)
+          .slowMm   = 200,   // start slowing this far from the target (mm)
+          .arriveMm = 40};   // this close = arrived, stop (mm). Circles the target? raise
+
+// Score: web buttons drop the cube in the nearest low / high goal (line up out front, drive straight in)
+Score score{.drive = drive, .pose = pose, .goTo = goTo, .field = field, .arm = arm, .claw = claw,
+            .lineUpMm      = 600,    // first point straight out from the goal (mm)
+            .startMm       = 400,    // second point on the same line (mm): robot arrives facing the goal
+            .alignDeg      = 6,      // facing the goal within this = lined up (deg)
+            .alignTurn     = 200,    // max turn while squaring / driving in (counts/s). Squaring stalls? raise
+            .holdGain      = 5,      // turn per degree off (counts/s per deg). Weaves driving in? lower
+            .squareMs      = 2000,   // give up squaring after this and drive in anyway (ms)
+            .driveSpeed    = 200,    // speed driving straight in (counts/s)
+            .lowContactMm  = 200,    // PLACEHOLDER: robot center -> goal opening when the claw is at the low goal (mm)
+            .highContactMm = 200,    // PLACEHOLDER: robot center -> platform edge when the claw is over the basket (mm)
+            .driveInMs     = 3000,   // drive in at most this long (ms): pressed against the goal = there
+            .settleMs      = 400,    // pause after the arm arrives and after the claw opens (ms)
+            .backMm        = 150,    // back out this far after dropping (mm)
+            .backSpeed     = 250,    // backing speed (counts/s)
+            .stepMs        = 15000}; // a navigation step longer than this = give up, stop (ms)
+
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 40000, .address = 0x28, .periodMs = 500};
-WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep, .claw = claw, .arm = arm, .tof = tof, .autonomous = autonomous, .ssid = "Rocinante", .channel = 6, .maxSpeed = 1350, .maxTurn = 1350, .checkMs = 10};
+WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep, .claw = claw, .arm = arm, .tof = tof, .autonomous = autonomous, .goTo = goTo, .score = score, .ssid = "Rocinante", .channel = 6, .maxSpeed = 2700, .maxTurn = 2000, .checkMs = 10};
 
 // =========================================================================
 
@@ -131,6 +163,8 @@ void loop() {
   web.update();                                   // phone commands -> drive.set(), sweep + auto on/off
   tof.update();                                   // newest distances from the C3
   autonomous.update();                            // wall follow -> drive.set() (only while ON)
+  score.update();                                 // scoring sequence (only while scoring; uses goTo)
+  goTo.update();                                  // drive to the typed coordinate -> drive.set() (only while going)
   beacon.update();                                // classify IR frequency
   viveLeft.update();                              // raw Vive readings
   viveRight.update();

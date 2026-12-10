@@ -18,6 +18,11 @@ void Motor::set(float power) {
   else                { ledcWrite(in1, 0);    ledcWrite(in2, 0); }
 }
 
+void Motor::brake() {
+  ledcWrite(in1, 1023);   // both sides high: the motor's own generated current brakes it
+  ledcWrite(in2, 1023);   // (dir stays: the wheel is still rolling that way while it stops)
+}
+
 // ---------------- Encoder ----------------
 
 // Interrupt: runs on every rising edge of THIS encoder's pin. Kept tiny and in fast memory (IRAM)
@@ -84,12 +89,6 @@ void DiffDrive::set(float speed, float turn) {
 
 void DiffDrive::stop() {
   set(0, 0);
-  leftRamp = rightRamp = 0;   // skip the ramp: stop now (Autonomous off, no ToF data, 0 health)
-}
-
-// One ramp step: move at most `step` toward target, speeding up or slowing down (also through 0 when reversing).
-static float rampToward(float now, float target, float step) {
-  return now + constrain(target - now, -step, step);
 }
 
 void DiffDrive::update() {
@@ -97,10 +96,19 @@ void DiffDrive::update() {
   if (now - lastControl < controlMs) return;
   float dt = (now - lastControl) / 1e3;
   lastControl = now;
-  leftRamp  = rampToward(leftRamp,  leftTarget,  accel * dt);
-  rightRamp = rampToward(rightRamp, rightTarget, accel * dt);
-  leftMotor.set(leftPid.update(leftRamp, leftEnc.speed(), dt));
-  rightMotor.set(rightPid.update(rightRamp, rightEnc.speed(), dt));
+  float leftSpeed = leftEnc.speed(), rightSpeed = rightEnc.speed();   // real speed (counts/s)
+  float leftPower = leftPid.update(leftTarget, leftSpeed, dt);         // -1..1
+  float rightPower = rightPid.update(rightTarget, rightSpeed, dt);
+  // target 0 (key released, STOP, stop()) = brake, so the robot stops instead of coasting
+  if (leftTarget == 0) leftMotor.brake(); else leftMotor.set(leftPower);
+  if (rightTarget == 0) rightMotor.brake(); else rightMotor.set(rightPower);
+
+  // target vs real: real stays below target = P too low; real swings up and down = P too high
+  if (printMs && now - lastPrint >= printMs) {
+    lastPrint = now;
+    Serial.printf("drive  L target %5.0f real %5.0f power %4.2f  |  R target %5.0f real %5.0f power %4.2f\n",
+                  leftTarget, leftSpeed, leftPower, rightTarget, rightSpeed, rightPower);
+  }
 }
 
 long DiffDrive::turnCounts() {

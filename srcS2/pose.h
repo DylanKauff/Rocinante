@@ -49,6 +49,11 @@ struct Pose {
   float viveX = 0, viveY = 0, viveTheta = 0;
   float viveSpacing = 0;     // distance between the two Vives (Vive units)
 
+  // ---- trackMm calibration: total turning since power-up, by the wheels and by the Vives (deg) ----
+  float wheelTurnDeg = 0, viveTurnDeg = 0;
+  float lastViveTheta = 0;
+  bool haveLastVive = false;
+
   // ---- filter state ----
   float pPos = 0, pTheta = 0;      // uncertainty (variance) of the position and of the heading
   float rPos = 0, rTheta = 0;      // Vive noise (variance), from viveErrMm

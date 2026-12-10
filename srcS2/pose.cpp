@@ -77,6 +77,12 @@ void Pose::update() {
 
   // ---------------- 2. MEASURE: pose from the two Vives ----------------
   viveOk = readVives();
+  wheelTurnDeg += degrees(dTheta);   // calibration: wheels' idea of how far we've turned
+  if (viveOk) {
+    if (haveLastVive) viveTurnDeg += degrees(wrap(viveTheta - lastViveTheta));   // the Vives' idea
+    lastViveTheta = viveTheta;
+    haveLastVive = true;
+  }
   if (viveOk && !valid) {   // very first fix: start there
     snapToVive();
     valid = true;
@@ -118,7 +124,8 @@ void Pose::update() {
 
   if (printMs && millis() - lastPrint >= printMs) {
     lastPrint = millis();
-    Serial.printf("pose x %.0f y %.0f th %.0f  +-%.0fmm  | vive %s spacing %.0f%s\n", x, y, headingDeg(), errMm(),
-                  viveOk ? "ok" : "--", viveSpacing, slipping ? "  | SLIPPING" : "");
+    Serial.printf("pose x %.0f y %.0f th %.0f  +-%.0fmm  | vive %s spacing %.0f  | turned wheels %.0f vive %.0f%s\n", x, y,
+                  headingDeg(), errMm(), viveOk ? "ok" : "--", viveSpacing, wheelTurnDeg, viveTurnDeg,
+                  slipping ? "  | SLIPPING" : "");
   }
 }
