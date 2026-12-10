@@ -97,14 +97,14 @@ FieldMap field{
 // ToF distances from the C3 (ESP-NOW) + wall following
 TofLink    tof       {.timeoutMs = 500};
 Autonomous autonomous{.drive = drive, .tof = tof,
-                      .wallMm = 150,         // distance to keep from the right wall (mm)
-                      .speed = 350,          // cruise speed, nothing ahead (counts/s)
-                      .kp = 2.5,             // steering per mm of wall error. Weaves? lower. Drifts off the wall? raise
-                      .maxTurn = 140,        // cap on wall steering (counts/s). Wraps wall ends too wide? raise
-                      .frontStartMm = 400,   // front wall closer than this: start slowing + arcing left (mm)
-                      .frontStopMm = 120,    // front wall this close: stopped, turning left in place (mm)
-                      .cornerTurn = 150,     // left turn at frontStopMm (counts/s). Bigger = tighter corners
-                      .noWallMm = 400};      // right ToF sees nothing = wall this far -> firm right curve (mm)
+                      .wallMm       = 150,   // distance to keep from the right wall (mm)
+                      .speed        = 2000,  // cruise speed, nothing ahead (counts/s)
+                      .kp           = 6,     // was 3 // steering per mm of wall error. Weaves? lower. Drifts off the wall? raise
+                      .maxTurn      = 2000,  // cap on wall steering (counts/s). Wraps wall ends too wide? raise
+                      .frontStartMm = 170,   // front wall closer than this: start slowing + arcing left (mm)
+                      .frontStopMm  = 140,   // front wall this close: stopped, turning left in place (mm)
+                      .cornerTurn   = 1500,  // left turn at frontStopMm (counts/s). Bigger = tighter corners
+                      .noWallMm     = 400};  // right ToF sees nothing = wall this far -> firm right curve (mm)
 
 // Go to a Vive coordinate typed on the web page (uses the pose above)
 GoTo goTo{.drive = drive, .pose = pose,
@@ -134,7 +134,7 @@ Score score{.drive = drive, .pose = pose, .goTo = goTo, .field = field, .arm = a
             .stepMs        = 15000}; // a navigation step longer than this = give up, stop (ms)
 
 // Top Hat + phone page
-TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 40000, .address = 0x28, .periodMs = 500};
+TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 20000, .address = 0x28, .periodMs = 500};
 WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep, .claw = claw, .arm = arm, .tof = tof, .autonomous = autonomous, .goTo = goTo, .score = score, .ssid = "Rocinante", .channel = 6, .maxSpeed = 2700, .maxTurn = 2000, .checkMs = 10};
 
 // =========================================================================

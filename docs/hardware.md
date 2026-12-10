@@ -15,7 +15,7 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 | GPIO | Why |
 |---|---|
 | 6, 7, 8, 9, 10, 11 | **never** — wired to the flash chip |
-| 1, 3 | USB serial to your laptop (upload + Serial monitor) |
+| 1, 3 | UART0 (GPIO 1 TX, GPIO 3 RX), shared with USB serial; now connected to the camera |
 | 0, 2, 5, 12, 15 | boot pins — can stop the board from starting (12 is the worst) |
 | 34, 35, 36, 39 | **input only**, no internal pull-up |
 | 36, 39 | known glitch: false pulses → don't use for interrupts |
@@ -40,6 +40,7 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 | **16** | Claw RIGHT servo signal | PWM |
 | **17** | Arm servo signal (swings the claw: up / score / down) | PWM |
 | **21** | Claw LEFT servo signal | PWM |
+| **1 (TX), 3 (RX)** | Camera UART | Shared with USB serial; disconnect the camera if it interferes with upload or the Serial monitor |
 | *spare* | none left (input-only 36, 39 are free for sensors) | |
 
 \* 34/35 have no internal pull-up. If your photointerrupter output is open-collector, add a **10 kΩ resistor to 3.3 V**.
