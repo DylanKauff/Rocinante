@@ -109,11 +109,11 @@ GoTo goTo{.drive = drive, .pose = pose, .tof = tof, .wall = autonomous,
 Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .field = field, .arm = arm, .claw = claw, .tof = tof,
             // moves + turns with Go-to's settings above: tune Go-to first
             // ---- low goal: Go-to A, Go-to B (lines up), arm to score, straight on until the wall, open half ----
-            .redLowA       = {5680, 3800},   // PLACEHOLDER: red low goal, A = out in front of the goal (Vive units)
-            .redLowB       = {5900, 3800},   // PLACEHOLDER: red low goal, B = close to it, straight line from A into it
-            .blueLowA      = {2070, 3800},   // PLACEHOLDER: blue low goal, A
-            .blueLowB      = {1850, 3800},   // PLACEHOLDER: blue low goal, B
-            .lowTofMm    = 10,            // drive in until the front ToF reads this (mm). Hits the wall too hard? raise
+            .redLowA  = {5270, 3900},  // PLACEHOLDER: red low goal, A = out in front of the goal (Vive units)
+            .redLowB  = {5680, 3900},  // PLACEHOLDER: red low goal, B = close to it, straight line from A into it
+            .blueLowA = {2400, 3900},  // PLACEHOLDER: blue low goal, A
+            .blueLowB = {2000, 3900},  // PLACEHOLDER: blue low goal, B
+            .lowTofMm = 28,            // drive in until the front ToF reads this (mm). Hits the wall too hard? raise
             // ---- high goal: up our ramp, face the edge, creep to it, open ----
             .rampBottomMm  = 200,    // wait this far before the foot of the ramp (mm)
             .platformInMm  = 250,    // stop climbing level with the basket, this far in from the edge (mm)

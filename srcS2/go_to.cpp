@@ -1,7 +1,8 @@
 #include <Arduino.h>
 #include "go_to.h"
 
-void GoTo::start(float x, float y, float arrive, bool avoid) {
+void GoTo::start(float x, float y, float arrive, bool avoid, float speedScale) {
+  speedNow = speed * speedScale;
   arriveNow = arrive > 0 ? arrive : arriveMm;
   avoidNow = avoid;
   targetX = x;
@@ -106,7 +107,7 @@ void GoTo::update() {
     v = 0;                                          // 1. AIM: stand still,
     turn = errDeg > 0 ? maxTurn : -maxTurn;         //    turn hard toward the target
   } else {
-    v = speed;                                      // 2. DRIVE: along the line at full speed (no slowing down),
+    v = speedNow;                                   // 2. DRIVE: along the line at this trip's speed (no slowing),
     turn = constrain(turnGain * errDeg, -maxTurn, maxTurn);   // small corrections only
   }
   // turnSign: if the Vive's axes are mirrored, a left turn makes theta go down, so steer the other way

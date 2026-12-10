@@ -16,6 +16,7 @@ const char* Score::stepName() {
     case CLIMB:    return "climbing the ramp";
     case ARM:      return "arm moving";
     case DRIVE_IN: return "driving in";
+    case AT_WALL:  return "at the wall: arm to score";
     case RELEASE:  return "releasing";
     default:       return "idle";
   }
@@ -55,9 +56,7 @@ bool Score::start(GoalType type, bool red) {
   ny = lx / len;
   if (nx * (cx - gx) + ny * (cy - gy) < 0) { nx = -nx; ny = -ny; }
 
-  arm.moveTo(ARM_UP);   // up while driving
-
-  if (type == LOW_GOAL) {
+  if (type == LOW_GOAL) {   // (for now: just A, B, then the wall. No arm, no claw)
     lowA = red ? redLowA : blueLowA;
     lowB = red ? redLowB : blueLowB;
     goTo.start(lowA.x, lowA.y);
@@ -74,6 +73,7 @@ bool Score::start(GoalType type, bool red) {
     rampBottom = field.toVive(uBottom, midV);
     platformSpot = field.toVive(uTop, min(midV, edge + platformInMm));
     climbLeftWall = red;   // red climbs toward the blue end: top wall on the left. Blue: on the right
+    arm.moveTo(ARM_UP);   // up while driving
     goTo.start(rampBottom.x, rampBottom.y);
     goToStep(GO_RAMP);
   }
@@ -101,16 +101,14 @@ void Score::update() {
   switch (step) {
     case GO_A:      // Go-to A; when it arrives, Go-to B (that trip's line runs A -> B, straight at the goal)
       if (goTo.running()) return;
-      goTo.start(lowB.x, lowB.y);
+      goTo.start(lowB.x, lowB.y, 0, true, 2.0f / 3);   // A -> B at 2/3 of Go-to's speed
       goToStep(GO_B);
       return;
 
-    case GO_B:      // at B: stop, arm to score; then keep going the direction A -> B
+    case GO_B:      // at B: keep going straight on, the direction A -> B, to the wall
       if (goTo.running()) return;
-      drive.stop();
       faceAngle = atan2(lowB.y - lowA.y, lowB.x - lowA.x);
-      arm.moveTo(ARM_SCORE);
-      goToStep(ARM);
+      goToStep(DRIVE_IN);
       return;
 
     case GO_RAMP:   // Go-to drives; when it arrives, face up the ramp
@@ -156,28 +154,36 @@ void Score::update() {
     case DRIVE_IN: {   // straight forward, holding the heading, until there
       bool there;
       if (goal == LOW_GOAL) {
-        bool seen = tof.fresh() && tof.front != 0;
-        if (seen && tof.front < 100) closeTof = true;   // saw the wall up close
-        there = seen ? tof.front <= lowTofMm : closeTof;   // reading dropped out at the wall = there
+        there = false;   // low goal: no sensor stop, just drive DRIVE_IN_MS (3 s) into the wall
       } else {
         float edgeMm = -((pose.x - gx) * nx + (pose.y - gy) * ny) / vpm();   // robot center -> platform edge
         there = edgeMm <= highContactMm;
       }
       if (there || inStep > DRIVE_IN_MS) {
         drive.stop();
-        if (goal == LOW_GOAL) claw.openHalf();   // half: a full open can catch on the low goal
-        else claw.setClosed(false);
+        if (goal == LOW_GOAL) {   // low goal: at the wall -> arm to score, then open the claw half
+          arm.moveTo(ARM_SCORE);
+          goToStep(AT_WALL);
+          return;
+        }
+        claw.setClosed(false);
         goToStep(RELEASE);
         return;
       }
       float turn = pose.turnSign * constrain(goTo.turnGain * errDeg, -goTo.maxTurn, goTo.maxTurn);
-      drive.set(goal == LOW_GOAL ? goTo.speed : edgeSpeed, turn);
+      drive.set(goal == LOW_GOAL ? goTo.speed * 2 / 3 : edgeSpeed, turn);   // low goal: B -> wall at 2/3 speed
       if (millis() - lastPrint >= 200) {
         lastPrint = millis();
         Serial.printf("score  driving in: front ToF %u  heading off %+.0f deg\n", tof.front, errDeg);
       }
       return;
     }
+
+    case AT_WALL:   // stopped at the wall: wait for the arm to reach SCORE, then open the claw half way
+      if (arm.servo.angle != arm.targetDeg()) return;
+      claw.openHalf();
+      goToStep(RELEASE);
+      return;
 
     case RELEASE:   // let the cube drop, then done (stays put: no backing up)
       if (inStep >= RELEASE_MS) {

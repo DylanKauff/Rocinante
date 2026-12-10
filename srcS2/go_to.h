@@ -50,11 +50,13 @@ struct GoTo {
   float hitX = 0, hitY = 0;         // where the obstacle was hit
   float hitDistMm = 0;              // distance to the target at the hit (mm)
   unsigned long followStart = 0, lastPrint = 0;
+  float speedNow = 0;               // speed for this trip (counts/s): speed x speedScale
   float arriveNow = 0;              // arrive distance for this trip (mm): arriveMm, or what start() was given
 
   // go to (x, y) in Vive units. arrive > 0: stop within this (mm) instead of arriveMm.
   // avoid = false: ignore the front ToF (driving up the ramp).
-  void start(float x, float y, float arrive = 0, bool avoid = true);
+  // speedScale: this trip at speed x speedScale (e.g. 2/3 = slower).
+  void start(float x, float y, float arrive = 0, bool avoid = true, float speedScale = 1);
   void stop();                    // also stops the robot
   void update();                  // every loop(): does nothing while off
   bool running() { return on; }

@@ -3,12 +3,12 @@
 //
 // LOW goal (opening in the end wall). Two points you read off the Vive on the field, on a straight line into the goal:
 //      end wall ┃◀━━━━━━━━ B ━━━━━━━━━━━━━━ A
-//   GO_A      arm UP, Go-to A (out in front of the goal)
-//   GO_B      Go-to B (close to the goal). This trip starts at A, so it drives the line A -> B: lined up with the goal
-//   ARM       arm to SCORE, wait until it's there (robot stopped at B)
-//   DRIVE_IN  B -> C: straight on in the direction A -> B until it hits the wall: the front ToF reads lowTofMm,
-//             or the reading drops out right at the wall, or 3 s (pushed against it = there)
-//   RELEASE   claw opens HALF (a full open can catch). Done: it stays there, no backing up.
+//   GO_A      Go-to A (out in front of the goal)
+//   GO_B      Go-to B (close to the goal) at 2/3 speed. This trip starts at A, so it drives the line A -> B: lined up
+//   DRIVE_IN  B -> wall at 2/3 speed: straight on in the direction A -> B for 3 s (DRIVE_IN_MS in score.cpp),
+//             into the wall, then stop. No sensor stop.
+//   AT_WALL   arm to SCORE, wait until it's there
+//   RELEASE   claw opens HALF (a full open can catch), wait 0.5 s. Done: it stays there.
 //
 // HIGH goal (basket on the platform's edge, next to the top of the ramp): up our ramp, drop it over the edge
 //   GO_RAMP   arm UP, Go-to the floor rampBottomMm before the foot of our ramp
@@ -32,7 +32,7 @@
 #include "tof_link.h"
 
 enum GoalType { LOW_GOAL, HIGH_GOAL };
-enum ScoreStep { SCORE_IDLE, GO_A, GO_B, GO_RAMP, FACE, CLIMB, ARM, DRIVE_IN, RELEASE };
+enum ScoreStep { SCORE_IDLE, GO_A, GO_B, GO_RAMP, FACE, CLIMB, ARM, DRIVE_IN, AT_WALL, RELEASE };
 
 struct Score {
   DiffDrive& drive;
@@ -49,7 +49,7 @@ struct Score {
   MapPoint redLowB;       ///< Red low goal, point B: close to the goal, on the straight line from A into it (Vive units).
   MapPoint blueLowA;      ///< Blue low goal, point A.
   MapPoint blueLowB;      ///< Blue low goal, point B.
-  float lowTofMm;         ///< Drive in until the front ToF reads this (mm). Hits the wall too hard? raise.
+  float lowTofMm;         ///< (not used right now: the low goal drive-in just runs 3 s)
   // ---- high goal ----
   float rampBottomMm;     ///< Wait this far before the foot of our ramp (mm), then face up it.
   float platformInMm;     ///< Stop climbing level with the basket, this far in from the platform edge (mm).
