@@ -13,12 +13,10 @@
 //   goto X Y             drive to that Vive coordinate ("goto" alone = stop) -> "goto <what it's doing>"
 //   score low|high red|blue    score in our goal ("score" alone = stop)       -> "score <what it's doing>"
 //   score face red|blue        turn until the beacon reads anything, stop
-//   score beacon red|blue      turn until 25 Hz, then score the low goal
+//   score beacon red|blue      turn in place 360, then score the low goal
+//   score auto red|blue        arm down + open, Go-to A, back up, grab, arm up, then the low goal
 //   map                  field map, once when the page opens   -> "map <json>"
 // Every message = 1 WiFi packet for the Top Hat. The page closes / the phone drops off -> manual driving stops.
-//
-// The network is only checked every checkMs, so it can't crowd out the Vive (network code briefly holds off
-// interrupts; checked too often, the Vive's pulse timing gets disturbed and x / y scramble).
 #pragma once
 #include <Arduino.h>
 #include <WebServer.h>
@@ -53,7 +51,7 @@ struct WebControl {
   int channel;             ///< WiFi channel (1-13). Must match ROBOT_WIFI_CHANNEL in srcC3/main.cpp.
   float maxSpeed;          ///< Wheel speed at 100% on the page (counts/s).
   float maxTurn;           ///< Turn rate at 100% on the page (counts/s).
-  unsigned long checkMs;   ///< Check the network every checkMs (ms). More often disturbs the Vive. Vive scrambles? raise
+  unsigned long checkMs;   ///< Check the network every checkMs (ms), not every loop.
 
   WebServer server{80};        // serves the page once
   WebSocketsServer ws{81};     // every command after that

@@ -72,7 +72,8 @@ static const char PAGE[] = R"rawliteral(
 <div class="row"><button id="team">Team: RED</button></div>
 <div class="row half"><button id="scoreLow">Score low goal</button><button id="scoreHigh">Score high goal</button>
   <button id="scoreStop">Stop</button></div>
-<div class="row half"><button id="faceBeacon">Face beacon</button><button id="beaconScore">Read beacon and score</button></div>
+<div class="row"><button id="autoScore">Auto score</button></div>
+<div class="row half"><button id="faceBeacon">Face beacon</button><button id="beaconScore">Spin 360 and score</button></div>
 <div class="row"><span id="scoreState">--</span></div>
 <div class="row"><button id="servo">Servo sweep: --</button></div>
 
@@ -223,8 +224,9 @@ function scoreGoal(g){ showAuto(false); wsSend(g ? 'score ' + g + ' ' + team : '
 $('scoreLow').onclick = () => scoreGoal('low');
 $('scoreHigh').onclick = () => scoreGoal('high');
 $('scoreStop').onclick = () => scoreGoal('');
+$('autoScore').onclick = () => scoreGoal('auto');       // grab the cube at A, then score the low goal
 $('faceBeacon').onclick = () => scoreGoal('face');       // turn until the beacon is seen (25 or 662 Hz)
-$('beaconScore').onclick = () => scoreGoal('beacon');    // turn until 25 Hz, then score the low goal
+$('beaconScore').onclick = () => scoreGoal('beacon');    // turn in place 360, then score the low goal
 $('goStop').onclick = () => wsSend('goto');
 
 // ---- field map: shapes from the robot's "map" reply (once), robot from the Refresh reply ----

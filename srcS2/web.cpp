@@ -84,7 +84,8 @@ String WebControl::handle(const String& msg) {
     if (g == "low") score.start(LOW_GOAL, red);
     else if (g == "high") score.start(HIGH_GOAL, red);
     else if (g == "face") score.start(FACE_BEACON, red);         // turn until the beacon is seen
-    else if (g == "beacon") score.start(BEACON_LOW_GOAL, red);   // turn until 25 Hz, then low goal
+    else if (g == "beacon") score.start(BEACON_LOW_GOAL, red);   // turn 360, then low goal
+    else if (g == "auto") score.start(AUTO_LOW_GOAL, red);       // grab the cube at A, then low goal
     else score.stop();
     return "score " + score.message;
   }
@@ -111,7 +112,8 @@ void WebControl::begin() {
       handle("_gone");   // the page closed: stop manual driving
     }
   });
-  // (no heartbeat pings: less network traffic. A page that closes normally still stops the robot.)
+  // ping the page every 2 s; no answer to 2 pings in a row (phone locked, out of range) -> disconnected
+  ws.enableHeartbeat(2000, 1500, 2);
 
   Serial.print("Connect to WiFi '");
   Serial.print(ssid);
@@ -120,7 +122,7 @@ void WebControl::begin() {
 }
 
 void WebControl::update() {
-  if (millis() - lastCheck < checkMs) return;   // only every checkMs: the Vive comes first
+  if (millis() - lastCheck < checkMs) return;   // only every checkMs
   lastCheck = millis();
   if (millis() - lastMsgPrint >= 1000) {   // DIAGNOSTIC: how many page messages reached the robot
     Serial.printf("web  messages/s %d  pages connected %d\n", msgCount, ws.connectedClients());

@@ -124,7 +124,7 @@ Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .fie
 
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 20000, .address = 0x28, .periodMs = 500};
-WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep, .claw = claw, .arm = arm, .tof = tof, .autonomous = autonomous, .goTo = goTo, .score = score, .ssid = "Rocinante", .channel = 6, .maxSpeed = 2700, .maxTurn = 2000, .checkMs = 20};
+WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep, .claw = claw, .arm = arm, .tof = tof, .autonomous = autonomous, .goTo = goTo, .score = score, .ssid = "Rocinante", .channel = 11, .maxSpeed = 2700, .maxTurn = 2000, .checkMs = 20};
 
 // =========================================================================
 

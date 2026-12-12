@@ -11,7 +11,7 @@ struct Vive {
   uint16_t minCoord;       ///< Lowest valid x/y (smaller = glitch, skipped).
   uint16_t maxCoord;       ///< Highest valid x/y (larger = glitch, skipped).
   unsigned long printMs;   ///< Print "x .. y .." to serial every printMs (ms). 0 = off.
-  unsigned long staleMs = 100;   ///< No message from the C3 for this long (ms) = not valid. (they come every 20 ms)
+  unsigned long staleMs = 300;   ///< No message from the C3 for this long (ms) = not valid. (they come every 20 ms)
 
   uint16_t x = 0, y = 0;   // result: filtered position (raw Vive units), 0 = not valid
 

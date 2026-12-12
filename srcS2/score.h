@@ -9,6 +9,13 @@
 //   AT_WALL   arm to SCORE, wait until it's there
 //   RELEASE   claw opens HALF (a full open can catch), wait 0.5 s. Done: it stays there.
 //
+// AUTO SCORE (low goal, picking the cube up on the way): same as LOW goal, plus at the start and at A:
+//   PREP      arm DOWN + claw OPEN, wait until the arm is down, then Go-to A (GO_A)
+//   BACK_UP   at A: drive backward for BACK_UP_MS
+//   GRAB      claw CLOSES, wait CLAW_MS for it to grip
+//   LIFT      arm UP, wait until it's there, then Go-to B and the rest exactly like the LOW goal
+//             (at the wall: arm to SCORE, claw opens half)
+//
 // HIGH goal (basket on the platform edge):
 //   WALL      wall following (right wall) until the robot crosses our team's x (highRedX / highBlueX)
 //             while y is below highMaxY
@@ -21,7 +28,8 @@
 // FACE BEACON: turn in place LEFT (same speed as the high goal's turn) until the beacon reads anything (25 or 662 Hz),
 //   then stop.  SPIN_BEACON
 //   The beacon reading lags, so it overshoots: turn back RIGHT, same speed, for beaconBackMs, then stop.  BEACON_BACK
-// BEACON + SCORE: same turn (and turn back), but only stops at 25 Hz (low goal live), then scores the LOW goal.
+// SPIN + SCORE: turn LEFT in place (same speed as the high goal's turn) one full 360 deg, counted with the Vive
+//   heading, then score the LOW goal (above, our color).  SPIN_360
 //
 // Any drive command / STOP / Autonomous / Go-to ends it. A step taking too long = give up (stop).
 #pragma once
@@ -35,8 +43,9 @@
 #include "tof_link.h"
 #include "beacon.h"
 
-enum GoalType { LOW_GOAL, HIGH_GOAL, FACE_BEACON, BEACON_LOW_GOAL };
-enum ScoreStep { SCORE_IDLE, GO_A, GO_B, WALL, TURN, ARM, DRIVE_IN, AT_WALL, RELEASE, SPIN_BEACON, BEACON_BACK };
+enum GoalType { LOW_GOAL, HIGH_GOAL, FACE_BEACON, BEACON_LOW_GOAL, AUTO_LOW_GOAL };
+enum ScoreStep { SCORE_IDLE, GO_A, GO_B, WALL, TURN, ARM, DRIVE_IN, AT_WALL, RELEASE, SPIN_BEACON, BEACON_BACK,
+                 PREP, BACK_UP, GRAB, LIFT, SPIN_360 };
 
 struct Score {
   DiffDrive& drive;
@@ -69,6 +78,9 @@ struct Score {
   float stopX = 0;               // this run's high goal x
   float lastX = 0;               // x last loop (to see it cross stopX)
   int seenHz = 0;                // beacon frequency it stopped on
+  float turned = 0;              // spin + score: how far it has turned so far (rad)
+  float lastTheta = 0;           // spin + score: heading last loop (rad)
+  bool haveTheta = false;        // spin + score: lastTheta is good (false after the Vive drops out)
   bool red = true;               // this run's team (beacon + score starts the low goal with it)
   unsigned long stepStart = 0, lastPrint = 0;
   String message = "--";         // for the web page

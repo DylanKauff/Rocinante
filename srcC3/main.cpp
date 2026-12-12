@@ -30,7 +30,7 @@ constexpr unsigned long VIVE_STALE_MS = 50;   // no new sweep for this long = th
 constexpr int SAMPLES = 5;          // readings per sensor for the median (odd: 3, 5, 7). 1 = no smoothing. Laggy? lower
 
 /// The robot's WiFi channel. Must match `.channel` of `web` in srcS2/main.cpp.
-constexpr int ROBOT_WIFI_CHANNEL = 6;
+constexpr int ROBOT_WIFI_CHANNEL = 11;
 
 /// One message to the robot. Must match TofPacket in srcS2/tof_link.h exactly.
 struct TofPacket {
@@ -44,6 +44,35 @@ struct VivePacket {
 };
 
 const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};   // send to anyone listening
+
+// Sending straight to the robot (not broadcast) = the WiFi hardware checks each message arrived and resends it
+// if not. The C3 finds the robot's address by looking for its WiFi network (ROBOT_SSID) on ROBOT_WIFI_CHANNEL.
+// Until it's found (robot off / not started yet), messages are broadcast, and it keeps looking every 5 s.
+const char* ROBOT_SSID = "Rocinante";   // must match `.ssid` of `web` in srcS2/main.cpp
+uint8_t robotMac[6];
+volatile bool haveRobot = false;
+const uint8_t* target() { return haveRobot ? robotMac : BROADCAST; }
+
+// Look for the robot's network once (~0.2 s, only our channel). Found -> send to it from now on.
+void findRobot() {
+  int n = WiFi.scanNetworks(false, false, false, 200, ROBOT_WIFI_CHANNEL);
+  for (int i = 0; i < n && !haveRobot; i++) {
+    if (WiFi.SSID(i) != ROBOT_SSID) continue;
+    memcpy(robotMac, WiFi.BSSID(i), 6);
+    esp_now_peer_info_t peer = {};
+    memcpy(peer.peer_addr, robotMac, 6);
+    peer.channel = ROBOT_WIFI_CHANNEL;
+    peer.ifidx = WIFI_IF_STA;
+    if (esp_now_add_peer(&peer) == ESP_OK) {
+      haveRobot = true;
+      Serial.printf("Found the robot (%02X:%02X:%02X:%02X:%02X:%02X): sending straight to it\n", robotMac[0],
+                    robotMac[1], robotMac[2], robotMac[3], robotMac[4], robotMac[5]);
+    }
+  }
+  WiFi.scanDelete();
+  esp_wifi_set_channel(ROBOT_WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);   // back on the robot's channel
+  if (!haveRobot) Serial.println("Robot's WiFi not found yet: broadcasting, looking again in 5 s");
+}
 
 VL53L0X leftSensor, frontSensor, rightSensor;
 bool leftOk, frontOk, rightOk;   // false = didn't answer at startup, always reads 0
@@ -129,7 +158,7 @@ void viveTask(void*) {
     readVive(viveRight, p.rightX, p.rightY);
     p.seq++;
     vivePacket = p;
-    esp_now_send(BROADCAST, (const uint8_t*)&p, sizeof(p));
+    esp_now_send(target(), (const uint8_t*)&p, sizeof(p));
     vTaskDelay(pdMS_TO_TICKS(VIVE_SEND_MS));
   }
 }
@@ -164,6 +193,7 @@ void setup() {
   viveRight.begin();
   xTaskCreate(viveTask, "vive", 4096, nullptr, 1, nullptr);   // same priority as loop(): they take turns
 
+  findRobot();
   Serial.println("Sending distances in mm (0 = nothing seen).");
 }
 
@@ -174,7 +204,13 @@ void loop() {
   packet.front = frontFilter.add(readMm(frontSensor, frontOk));
   packet.right = rightFilter.add(readMm(rightSensor, rightOk));
 
-  esp_err_t sent = esp_now_send(BROADCAST, (const uint8_t*)&packet, sizeof(packet));
+  static unsigned long lastLook = 0;   // robot not found yet: look again every 5 s
+  if (!haveRobot && millis() - lastLook > 5000) {
+    lastLook = millis();
+    findRobot();
+  }
+
+  esp_err_t sent = esp_now_send(target(), (const uint8_t*)&packet, sizeof(packet));
 
   VivePacket v = vivePacket;
   Serial.printf("L %4u  F %4u  R %4u  %s  | vive left %u,%u  right %u,%u\n", packet.left, packet.front,
