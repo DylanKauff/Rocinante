@@ -20,10 +20,10 @@
 //
 // Stops if the pose is lost (no Vive yet). Any drive command / autonomous on / STOP ends it.
 #pragma once
-#include "drive.h"
-#include "pose.h"
-#include "tof_link.h"
-#include "autonomous.h"
+#include "actuators/drive.h"
+#include "location/pose.h"
+#include "sensors/c3_link.h"
+#include "wall_follow.h"
 
 struct GoTo {
   DiffDrive& drive;   ///< Drivetrain to move with.

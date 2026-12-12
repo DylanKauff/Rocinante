@@ -1,5 +1,5 @@
 #include "vive.h"
-#include "tof_link.h"
+#include "c3_link.h"
 
 void Vive::update() {
   uint16_t rx, ry;

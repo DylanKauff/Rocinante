@@ -1,6 +1,6 @@
 #include <WiFi.h>
 #include <esp_now.h>
-#include "tof_link.h"
+#include "c3_link.h"
 
 // Written by onReceive (runs in the WiFi task), read by update() (runs in loop()).
 // The lock stops update() from reading half of an old message and half of a new one.

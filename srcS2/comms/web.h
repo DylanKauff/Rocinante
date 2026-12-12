@@ -21,18 +21,18 @@
 #include <Arduino.h>
 #include <WebServer.h>
 #include <WebSocketsServer.h>
-#include "drive.h"
-#include "servo.h"
-#include "claw.h"
-#include "arm.h"
-#include "beacon.h"
-#include "pose.h"
-#include "field_map.h"
+#include "actuators/drive.h"
+#include "actuators/servo.h"
+#include "actuators/claw.h"
+#include "actuators/arm.h"
+#include "sensors/beacon.h"
+#include "location/pose.h"
+#include "location/field_map.h"
 #include "tophat.h"
-#include "tof_link.h"
-#include "autonomous.h"
-#include "go_to.h"
-#include "score.h"
+#include "sensors/c3_link.h"
+#include "behaviors/wall_follow.h"
+#include "behaviors/go_to.h"
+#include "behaviors/score.h"
 
 struct WebControl {
   DiffDrive& drive;        ///< Drivetrain the page drives.
@@ -48,7 +48,7 @@ struct WebControl {
   GoTo& goTo;              ///< Go to a typed Vive coordinate (Go / Stop).
   Score& score;            ///< Score low / high goal buttons.
   const char* ssid;        ///< WiFi network name (open, no password).
-  int channel;             ///< WiFi channel (1-13). Must match ROBOT_WIFI_CHANNEL in srcC3/main.cpp.
+  int channel;             ///< WiFi channel (1-13). Set in shared/packets.h (both boards).
   float maxSpeed;          ///< Wheel speed at 100% on the page (counts/s).
   float maxTurn;           ///< Turn rate at 100% on the page (counts/s).
   unsigned long checkMs;   ///< Check the network every checkMs (ms), not every loop.

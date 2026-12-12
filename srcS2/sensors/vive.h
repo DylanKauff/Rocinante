@@ -1,5 +1,5 @@
 // One Vive position. The Vive circuits are wired to the C3 board now: it decodes them (lib/vive510) and sends
-// both raw readings over ESP-NOW 50 times a second (see tof_link.h). This takes each NEW reading, keeps the
+// both raw readings over ESP-NOW 50 times a second (see c3_link.h). This takes each NEW reading, keeps the
 // last 5, throws out the one farthest from the others (the outlier), and reports the average of the 4 left.
 // Out of minCoord..maxCoord = a glitch, skipped.
 // The C3 says "no light" (0), or no message for staleMs = not valid (x = y = 0) until good readings come back.

@@ -7,8 +7,8 @@
 // (ToF reads 0) = treat it as noWallMm away -> firm right curve around the wall's end.
 // No ToF data from the C3 -> stop.
 #pragma once
-#include "drive.h"
-#include "tof_link.h"
+#include "actuators/drive.h"
+#include "sensors/c3_link.h"
 
 struct Autonomous {
   DiffDrive& drive;   ///< Drivetrain to move with.

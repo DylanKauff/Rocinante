@@ -1,20 +1,21 @@
 // Full robot program. Every pin and tuning number lives in the block below.
 // Hover a setting (e.g. .pin) in VS Code to see what it means. Settings go in the order the .h lists them.
 #include <Arduino.h>
-#include "drive.h"
-#include "servo.h"
-#include "claw.h"
-#include "arm.h"
-#include "beacon.h"
-#include "vive.h"
-#include "pose.h"
-#include "field_map.h"
-#include "tophat.h"
-#include "tof_link.h"
-#include "autonomous.h"
-#include "go_to.h"
-#include "score.h"
-#include "web.h"
+#include "actuators/drive.h"
+#include "actuators/servo.h"
+#include "actuators/claw.h"
+#include "actuators/arm.h"
+#include "sensors/beacon.h"
+#include "sensors/vive.h"
+#include "location/pose.h"
+#include "location/field_map.h"
+#include "comms/tophat.h"
+#include "sensors/c3_link.h"
+#include "behaviors/wall_follow.h"
+#include "behaviors/go_to.h"
+#include "behaviors/score.h"
+#include "comms/web.h"
+#include "shared/packets.h"   // ROBOT_SSID, ROBOT_WIFI_CHANNEL (same file as the C3)
 
 // ============================== robot setup ==============================
 
@@ -124,7 +125,7 @@ Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .fie
 
 // Top Hat + phone page
 TopHat tophat{.sda = 27, .scl = 14, .i2cHz = 20000, .address = 0x28, .periodMs = 500};
-WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep, .claw = claw, .arm = arm, .tof = tof, .autonomous = autonomous, .goTo = goTo, .score = score, .ssid = "Rocinante", .channel = 11, .maxSpeed = 2700, .maxTurn = 2000, .checkMs = 20};
+WebControl web{.drive = drive, .tophat = tophat, .beacon = beacon, .pose = pose, .field = field, .sweep = sweep, .claw = claw, .arm = arm, .tof = tof, .autonomous = autonomous, .goTo = goTo, .score = score, .ssid = ROBOT_SSID, .channel = ROBOT_WIFI_CHANNEL, .maxSpeed = 2700, .maxTurn = 2000, .checkMs = 20};
 
 // =========================================================================
 

@@ -1,4 +1,4 @@
-"""Run: python docs/make_field_svg.py docs/field_map.svg  (edit D below, then re-run). Writes docs/field_map.svg: the field to scale with dimensions in inches (same geometry as srcS2/field_map.cpp)."""
+"""Run: python docs/make_field_svg.py docs/field_map.svg  (edit D below, then re-run). Writes docs/field_map.svg: the field to scale with dimensions in inches (same geometry as srcS2/location/field_map.cpp)."""
 import sys
 
 D = dict(markBack=1.75, markSide=3.5, length=144, width=60, rampStart=16.5, rampLength=37.5, rampDepth=20.5,

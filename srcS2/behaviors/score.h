@@ -33,15 +33,15 @@
 //
 // Any drive command / STOP / Autonomous / Go-to ends it. A step taking too long = give up (stop).
 #pragma once
-#include "drive.h"
-#include "pose.h"
+#include "actuators/drive.h"
+#include "location/pose.h"
 #include "go_to.h"
-#include "autonomous.h"
-#include "field_map.h"
-#include "arm.h"
-#include "claw.h"
-#include "tof_link.h"
-#include "beacon.h"
+#include "wall_follow.h"
+#include "location/field_map.h"
+#include "actuators/arm.h"
+#include "actuators/claw.h"
+#include "sensors/c3_link.h"
+#include "sensors/beacon.h"
 
 enum GoalType { LOW_GOAL, HIGH_GOAL, FACE_BEACON, BEACON_LOW_GOAL, AUTO_LOW_GOAL };
 enum ScoreStep { SCORE_IDLE, GO_A, GO_B, WALL, TURN, ARM, DRIVE_IN, AT_WALL, RELEASE, SPIN_BEACON, BEACON_BACK,

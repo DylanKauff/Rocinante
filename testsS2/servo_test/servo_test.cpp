@@ -7,9 +7,9 @@
 //   up       arm to upDeg     score    arm to scoreDeg     down     arm to downDeg
 //   a 120    arm to 120 deg (glides), to find the right numbers
 #include <Arduino.h>
-#include "servo.h"
-#include "claw.h"
-#include "arm.h"
+#include "actuators/servo.h"
+#include "actuators/claw.h"
+#include "actuators/arm.h"
 
 // ============================== servo setup ==============================
 

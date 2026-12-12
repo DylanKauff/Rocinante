@@ -15,14 +15,14 @@
 //         stack = memory for local variables inside functions; too deep/too big -> crash.
 #include <Arduino.h>
 #include "esp_heap_caps.h"
-#include "drive.h"
-#include "servo.h"
-#include "beacon.h"
-#include "vive.h"
-#include "pose.h"
-#include "field_map.h"
-#include "tophat.h"
-#include "web.h"
+#include "actuators/drive.h"
+#include "actuators/servo.h"
+#include "sensors/beacon.h"
+#include "sensors/vive.h"
+#include "location/pose.h"
+#include "location/field_map.h"
+#include "comms/tophat.h"
+#include "comms/web.h"
 
 // Pull in the real main.cpp, with its setup()/loop() renamed so this file can have its own.
 #define setup robot_setup

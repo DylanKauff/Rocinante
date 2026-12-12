@@ -6,7 +6,7 @@
 // (Go-to / Score stop until both Vives are back).
 #pragma once
 #include <Arduino.h>
-#include "vive.h"
+#include "sensors/vive.h"
 
 struct Pose {
   Vive& viveLeft;            ///< Back-left Vive.

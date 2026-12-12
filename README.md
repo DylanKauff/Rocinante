@@ -4,7 +4,7 @@
 Repository built to win the MEAM 5100 competition.
 Named after Don Quixote's scrappy, battle-worn horse.
 
-ESP32-WROOM-32E DevKitC (robot) + ESP32-C3 (ToF sensors), PlatformIO (Arduino framework). Wiring: [docs/hardware.md](docs/hardware.md).
+ESP32-WROOM-32E DevKitC (robot) + ESP32-C3 (ToF sensors + Vives), PlatformIO (Arduino framework). Wiring: [docs/hardware.md](docs/hardware.md).
 
 ## Setup (first time)
 1. Install [VS Code](https://code.visualstudio.com/) and [Git](https://git-scm.com/).
@@ -22,7 +22,7 @@ Two programs, one per board. Each has an **env** (a build recipe in `platformio.
 | env | builds | for the board |
 |---|---|---|
 | `s2` (default) | `srcS2/` the robot | ESP32-WROOM-32E DevKitC |
-| `c3` | `srcC3/` the ToF sender | ESP32-C3 |
+| `c3` | `srcC3/` the ToF + Vive sender | ESP32-C3 |
 | `s2_memory_test`, `s2_interrupt_test` | `testsS2/` + the real robot code | robot board |
 
 **Buttons:** bottom toolbar → click the env name (shows `env:s2`) to pick an env → **✓** build → **→** upload → **🔌** serial monitor.
@@ -57,23 +57,33 @@ VS Code formats the lines you change on save, using `.clang-format`. Files also 
 
 ## Layout: two boards, one repo
 ```
-srcS2/              the ROBOT (ESP32-WROOM-32E)   pio run -e s2 -t upload -t monitor
-├── main.cpp        ALL pins + tuning numbers, setup(), loop()
-├── drive.h/.cpp    Motor, Encoder, Pid, DiffDrive (only path to the wheels)
-├── servo.h/.cpp    ServoMotor (any servo), ServoSweep (swings it back and forth)
-├── beacon.h/.cpp   Beacon (25 / 662 Hz), EdgeCounter (hardware pulse counter it reads)
-├── vive.h/.cpp     Vive (filtered x, y)
-├── tophat.h/.cpp   TopHat (packets + health)
-├── tof_link.h/.cpp TofLink (ToF distances from the C3, over ESP-NOW)
-├── web.h/.cpp      WebControl (WiFi + phone page)
-├── web_page.h      the phone page HTML
-└── autonomous.h/.cpp Autonomous (right-wall following)
-lib/vive510/        course Vive library (don't edit)
-srcC3/main.cpp      the small board (ESP32-C3): 3x VL53L0X ToF -> ESP-NOW   pio run -e c3 -t upload -t monitor
-testsS2/            test programs for the robot board (each runs the real srcS2/main.cpp)
-├── memory_test/    heap leaks, heap corruption, loop() stack    pio run -e s2_memory_test -t upload -t monitor
-└── interrupt_test/ fakes encoder + beacon pulses, checks every one is counted
-                                                                 pio run -e s2_interrupt_test -t upload -t monitor
+srcS2/                the ROBOT (ESP32-WROOM-32E)   pio run -e s2 -t upload -t monitor
+├── main.cpp          ALL pins + tuning numbers, setup(), loop()
+├── actuators/        things that move
+│   ├── drive         Motor, Encoder, Pid, DiffDrive (only path to the wheels)
+│   ├── servo         ServoMotor (any servo), ServoSweep (swings it back and forth)
+│   ├── claw          Claw (open / half / closed)
+│   └── arm           Arm (up / score / down)
+├── sensors/          things that measure
+│   ├── beacon        Beacon (25 / 662 Hz), EdgeCounter (hardware pulse counter it reads)
+│   ├── vive          Vive (filtered x, y, from the C3's readings)
+│   └── c3_link       TofLink (ToF + Vive messages from the C3, over ESP-NOW)
+├── location/         where am I on the field?
+│   ├── pose          Pose (both Vives -> x, y, heading)
+│   └── field_map     FieldMap (zones, goals, walls in Vive units)
+├── behaviors/        what the robot does on its own
+│   ├── wall_follow   Autonomous (right-wall following)
+│   ├── go_to         GoTo (drive to a Vive coordinate, around obstacles)
+│   └── score         Score (low / high goal, auto score, beacon turns)
+└── comms/            talking to the outside
+    ├── web           WebControl (WiFi + WebSocket commands)
+    ├── web_page.h    the phone page (HTML, CSS, JavaScript)
+    └── tophat        TopHat (packets + health)
+srcC3/main.cpp        the small board (ESP32-C3): 3x ToF + both Vives -> ESP-NOW   pio run -e c3 -t upload -t monitor
+shared/packets.h      what both boards must agree on: messages, WiFi name + channel (changed it? flash BOTH)
+lib/vive510/          course Vive library (with our fixes, marked EDITED)
+testsS2/              test programs, one folder each (the command is above each env in platformio.ini)
+docs/                 wiring, rules, field map
 ```
 
 **Settings are named** in `main.cpp`; hover a name in VS Code to see what it means:
@@ -85,7 +95,7 @@ List them in the same order as the struct in the `.h` (out of order = compile er
 
 **Every struct has the same shape:** settings, `begin()` once in `setup()`, `update()` every `loop()` (never waits; uses `millis()`).
 
-**Adding something:** one feature = one `name.h` + `name.cpp` pair in `srcS2/`, named after its struct. Create it in `main.cpp` with its settings, call its `begin()` and `update()`.
+**Adding something:** one feature = one `name.h` + `name.cpp` pair in the `srcS2/` folder that fits what it does. Include files from other folders with the folder name: `#include "actuators/drive.h"`. Create it in `main.cpp` with its settings, call its `begin()` and `update()`.
 
 ## Hardware + rules
 - Wiring and pin maps for both boards: [docs/hardware.md](docs/hardware.md)

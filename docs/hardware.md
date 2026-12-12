@@ -35,8 +35,7 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 | **19** | IR beacon circuit output | interrupt |
 | **4** | IR servo signal | PWM |
 | **13** | Front bumper switches (to GND) | input with pull-up |
-| **23** | Vive RIGHT (back-right corner) photodiode circuit output | interrupt |
-| **22** | Vive LEFT (back-left corner) photodiode circuit output | interrupt |
+| 22, 23 | free (the Vives moved to the C3) | |
 | **16** | Claw RIGHT servo signal | PWM |
 | **17** | Arm servo signal (swings the claw: up / score / down) | PWM |
 | **21** | Claw LEFT servo signal | PWM |
@@ -63,10 +62,10 @@ Pin numbers below are **GPIO numbers** — match them to the labels printed on y
 
 ---
 
-## 2. ToF board: ESP32-C3 + 3x VL53L0X
+## 2. Small board: ESP32-C3 + 3x VL53L0X + 2x Vive
 
-Code: `srcC3/main.cpp` (env `c3`). Reads the three sensors one at a time, ~10x/s, and broadcasts
-`left, front, right` (mm, 0 = nothing seen) over ESP-NOW on WiFi channel 6 (same as the robot's web network). The robot receives them in `srcS2/tof_link.cpp`.
+Code: `srcC3/main.cpp` (env `c3`). Reads the three sensors one at a time, ~10x/s, and both Vives 50x/s, and sends
+them to the robot over ESP-NOW. The messages and the WiFi channel (same as the robot's web network) are in `shared/packets.h`. The robot receives them in `srcS2/sensors/c3_link.cpp`.
 
 ```
  top view
@@ -85,6 +84,8 @@ Code: `srcC3/main.cpp` (env `c3`). Reads the three sensors one at a time, ~10x/s
 | **8** | **FRONT** ToF XSHUT | strapping pin: fine here, the sensor's pull-up holds it high at boot |
 | **4** | **LEFT** ToF XSHUT | |
 | **10** | **RIGHT** ToF XSHUT | |
+| **0** | Vive LEFT (back-left corner) photodiode circuit output | interrupt |
+| **1** | Vive RIGHT (back-right corner) photodiode circuit output | interrupt |
 | 3V3 | VIN of all 3 sensors | |
 | GND | GND of all 3 sensors | |
 
@@ -103,7 +104,7 @@ skipped and always reads 0.
 | 11–17 | flash chip on most C3 boards |
 | 18, 19 | native USB (upload + serial) |
 | 20, 21 | UART0 |
-| *spare* | 0, 1, 3, 5 |
+| *spare* | 3, 5 |
 
 ### Power
 - Sensors run on the C3's **3.3 V**. The C3 itself needs power (USB, or 5 V into its 5V pin from the robot's supply).

@@ -8,16 +8,16 @@
 //            Tuning: "down", then "a ..." until the claw sits right at the floor; same for "score" and "up".
 //            Copy the printed numbers into Arm arm{...} in srcS2/main.cpp (this test doesn't save them).
 #include <Arduino.h>
-#include "drive.h"
-#include "servo.h"
-#include "claw.h"
-#include "arm.h"
-#include "beacon.h"
-#include "vive.h"
-#include "pose.h"
-#include "field_map.h"
-#include "tophat.h"
-#include "web.h"
+#include "actuators/drive.h"
+#include "actuators/servo.h"
+#include "actuators/claw.h"
+#include "actuators/arm.h"
+#include "sensors/beacon.h"
+#include "sensors/vive.h"
+#include "location/pose.h"
+#include "location/field_map.h"
+#include "comms/tophat.h"
+#include "comms/web.h"
 
 // Pull in the real main.cpp (for the arm's pin + angles), with its setup()/loop() renamed.
 #define setup robot_setup

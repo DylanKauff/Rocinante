@@ -1,6 +1,6 @@
 # Field map: dimensions and how the robot uses them
 
-Code: `srcS2/field_map.h/.cpp`, values in `field{...}` in `srcS2/main.cpp`.
+Code: `srcS2/location/field_map.h/.cpp`, values in `field{...}` in `srcS2/main.cpp`.
 
 ![Field map with dimensions in inches](field_map.svg)
 

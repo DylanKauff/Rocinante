@@ -16,6 +16,7 @@
 #include <esp_wifi.h>
 #include <VL53L0X.h>
 #include "vive510.h"
+#include "shared/packets.h"   // the messages, ROBOT_SSID, ROBOT_WIFI_CHANNEL (same file as the robot)
 
 constexpr int SDA_PIN = 6;
 constexpr int SCL_PIN = 7;
@@ -29,26 +30,11 @@ constexpr unsigned long VIVE_SEND_MS = 20;    // send the Vives this often (ms) 
 constexpr unsigned long VIVE_STALE_MS = 50;   // no new sweep for this long = that Vive is blocked: send 0
 constexpr int SAMPLES = 5;          // readings per sensor for the median (odd: 3, 5, 7). 1 = no smoothing. Laggy? lower
 
-/// The robot's WiFi channel. Must match `.channel` of `web` in srcS2/main.cpp.
-constexpr int ROBOT_WIFI_CHANNEL = 11;
-
-/// One message to the robot. Must match TofPacket in srcS2/tof_link.h exactly.
-struct TofPacket {
-  uint16_t left, front, right;   // mm, 0 = nothing seen
-};
-
-/// Both Vives' raw readings. Must match VivePacket in srcS2/tof_link.h exactly.
-struct VivePacket {
-  uint32_t seq;                            // counts up by 1 every message
-  uint16_t leftX, leftY, rightX, rightY;   // raw Vive units, 0 = that Vive sees no light
-};
-
 const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};   // send to anyone listening
 
 // Sending straight to the robot (not broadcast) = the WiFi hardware checks each message arrived and resends it
 // if not. The C3 finds the robot's address by looking for its WiFi network (ROBOT_SSID) on ROBOT_WIFI_CHANNEL.
 // Until it's found (robot off / not started yet), messages are broadcast, and it keeps looking every 5 s.
-const char* ROBOT_SSID = "Rocinante";   // must match `.ssid` of `web` in srcS2/main.cpp
 uint8_t robotMac[6];
 volatile bool haveRobot = false;
 const uint8_t* target() { return haveRobot ? robotMac : BROADCAST; }
