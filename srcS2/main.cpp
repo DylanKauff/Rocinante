@@ -120,7 +120,7 @@ Score score{.drive = drive, .pose = pose, .goTo = goTo, .wall = autonomous, .fie
             .highRedX      = 4428,   // red team: stop wall following when x crosses this (Vive units)
             .highBlueX     = 3278,   // blue team: same
             .highMaxY      = 3900,   // ... only while y is smaller than this (Vive units)
-            // ---- face beacon / beacon + score: turn left until the beacon reads, then turn back right ----
+            // ---- face beacon: turn left until the beacon reads, then turn back right ----
             .beaconBackMs  = 400};   // TUNE: turn back this long (ms). Still past the beacon: raise. Turned back too far: lower
 
 // Top Hat + phone page

@@ -63,13 +63,15 @@
 <polygon points="431.0,772.0 761.0,772.0 761.0,530.0 431.0,530.0" fill="#e4e6e8" stroke="#5b6570" stroke-width="1" />
 <path d="M431.0,530.0V772.0H761.0" stroke="#101418" stroke-width="4" fill="none"/>
 <polygon points="431.0,772.0 651.0,772.0 651.0,618.0 431.0,618.0" fill="#d7deef" stroke="#5b6570" stroke-width="1" stroke-dasharray="4 3"/>
-<text x="574.0" y="699.0" class="z" text-anchor="middle">robot, facing right</text>
+<text x="574.0" y="737.5" class="z" text-anchor="middle">robot, facing right</text>
 <circle cx="469.5" cy="756.6" r="4" fill="#5b6570"/>
 <circle cx="469.5" cy="633.4" r="4" fill="#5b6570"/>
-<circle cx="469.5" cy="695.0" r="6" fill="#e53935"/>
-<text x="479.5" y="685.0" class="z" text-anchor="start">Mark point</text>
-<path class="d" d="M431.0,792.0L469.5,792.0M431.0,787.0V797.0M469.5,787.0V797.0"/>
-<text x="450.2" y="809.0" class="dl" text-anchor="middle">1.75</text>
+<circle cx="507.6" cy="695.0" r="6" fill="#e53935"/>
+<text x="477.5" y="637.4" class="z" text-anchor="start">Vive</text>
+<text x="477.5" y="760.6" class="z" text-anchor="start">Vive</text>
+<text x="517.6" y="685.0" class="z" text-anchor="start">Mark point</text>
+<path class="d" d="M431.0,792.0L507.6,792.0M431.0,787.0V797.0M507.6,787.0V797.0"/>
+<text x="469.3" y="809.0" class="dl" text-anchor="middle">3.48</text>
 <path class="d" d="M671.0,772.0L671.0,695.0M666.0,772.0H676.0M666.0,695.0H676.0"/>
 <text x="679.0" y="737.5" class="dl" text-anchor="start">3.5</text>
 <path class="d" d="M431.0,602.0L651.0,602.0M431.0,597.0V607.0M651.0,597.0V607.0"/>

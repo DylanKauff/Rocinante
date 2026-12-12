@@ -1,5 +1,7 @@
 // Vive test: is x/y getting mixed up, and why? Stand the robot under the Vive, still.
 //   pio run -e s2_vive_test -t upload -t monitor
+// OUT OF DATE: the Vives are wired to the C3 (GPIO 0, 1) now, so this reads nothing on the robot board. To check the
+// Vives, use the C3 program's serial. To use this test, move the Vive signal wires back to robot pins 22 and 23.
 // Repeats 2 phases on both Vive pins (22 = back-left, 23 = back-right):
 //   1. SYNC WIDTHS (2 s): our own interrupt times every sync flash and counts how long they are (us).
 //      The library (lib/vive510) labels the next sweep x (K) or y (J) from this width, using bands.

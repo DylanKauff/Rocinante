@@ -28,7 +28,7 @@ To change the drawing: edit the numbers in `D` at the top of `docs/make_field_sv
 
 | Setting | What it is | in | mm | From |
 |---|---|---:|---:|---|
-| `markBackMm` | Robot backed into a corner: end wall → robot center (back edge → Vives) | 1.75 | 44.5 | measured |
+| `markBackMm` | Robot backed into a corner: end wall → the point the robot reports as its position (back edge → Vives 44.5 mm, + `viveForwardMm` 44) | 3.48 | 88.5 | measured |
 | `markSideMm` | Robot backed into a corner: side wall → robot center (half the robot's width) | 3.5 | 88.9 | measured |
 | `lengthMm` | Field length, end wall to end wall | 144 | 3657.6 | rules |
 | `widthMm` | Field width, bottom wall to top wall | 60 | 1524 | rules |
@@ -61,15 +61,15 @@ Robot size (for reference, not used by the map): 10 in front to back, 7 in wide 
 Platform edge v = 60 − 20.5 = 39.5. Platform width = 144 − 2 × (16.5 + 37.5) = 36.
 
 ## The 4 Marks (Vive units)
-Back the robot into each corner (back against the end wall, side against the side wall), tap **Mark** on the phone page,
-and copy `x, y` from serial into `main.cpp`:
+Back the robot into each corner (back against the end wall, side against the side wall), tap **Refresh** on the phone page,
+and copy the **Position** `(x, y)` into `main.cpp`:
 
 | Setting | Corner | Mark point in field inches |
 |---|---|---|
-| `redBottom` | red end, bottom wall | (1.75, 3.5) |
-| `blueBottom` | blue end, bottom wall | (142.25, 3.5) |
-| `blueTop` | blue end, top wall (ramp side) | (142.25, 56.5) |
-| `redTop` | red end, top wall (ramp side) | (1.75, 56.5) |
+| `redBottom` | red end, bottom wall | (3.5, 3.5) |
+| `blueBottom` | blue end, bottom wall | (140.5, 3.5) |
+| `blueTop` | blue end, top wall (ramp side) | (140.5, 56.5) |
+| `redTop` | red end, top wall (ramp side) | (3.5, 56.5) |
 
 `toVive()` blends these 4 to place every other shape, so a rotated, stretched or skewed Vive frame is handled.
 **Lighthouse moved? Re-Mark only these 4.**

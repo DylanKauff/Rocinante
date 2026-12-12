@@ -1,7 +1,7 @@
 """Run: python docs/make_field_svg.py docs/field_map.svg  (edit D below, then re-run). Writes docs/field_map.svg: the field to scale with dimensions in inches (same geometry as srcS2/location/field_map.cpp)."""
 import sys
 
-D = dict(markBack=1.75, markSide=3.5, length=144, width=60, rampStart=16.5, rampLength=37.5, rampDepth=20.5,
+D = dict(viveBack=1.75, markBack=3.48, markSide=3.5, length=144, width=60, rampStart=16.5, rampLength=37.5, rampDepth=20.5,
          lowGoalCenter=29.5, lowGoalWidth=5, highGoalOffset=3, highGoalWidth=5, deadWidth=8, deadDepth=5)
 ROBOT_LEN = 10
 
@@ -154,10 +154,12 @@ def main(path):
     poly(d2, [(0, 0), (cu, 0), (cu, cv), (0, cv)], C['floor'])
     out.append(f'<path d="M{d2.X(0)},{d2.Y(cv)}V{d2.Y(0)}H{d2.X(cu)}" stroke="{C["ink"]}" stroke-width="4" fill="none"/>')
     poly(d2, [(0, 0), (ROBOT_LEN, 0), (ROBOT_LEN, w), (0, w)], C['robot'], 'stroke-dasharray="4 3"')
-    text(d2.X(ROBOT_LEN * 0.65), d2.Y(w / 2) + 4, 'robot, facing right')
+    text(d2.X(ROBOT_LEN * 0.65), d2.Y(w * 0.25) + 4, 'robot, facing right')
     for vv in (0.7, w - 0.7):
-        out.append(f'<circle cx="{d2.X(d["markBack"]):.1f}" cy="{d2.Y(vv):.1f}" r="4" fill="{C["soft"]}"/>')
+        out.append(f'<circle cx="{d2.X(d["viveBack"]):.1f}" cy="{d2.Y(vv):.1f}" r="4" fill="{C["soft"]}"/>')
     out.append(f'<circle cx="{d2.X(d["markBack"]):.1f}" cy="{d2.Y(d["markSide"]):.1f}" r="6" fill="{C["red"]}"/>')
+    text(d2.X(d['viveBack']) + 8, d2.Y(w - 0.7) + 4, 'Vive', 'z', 'start')
+    text(d2.X(d['viveBack']) + 8, d2.Y(0.7) + 4, 'Vive', 'z', 'start')
     text(d2.X(d['markBack']) + 10, d2.Y(d['markSide']) - 10, 'Mark point', 'z', 'start')
     dim(d2.X(0), d2.Y(0) + 20, d2.X(d['markBack']), d2.Y(0) + 20, fmt(d['markBack']), -1)
     dim(d2.X(ROBOT_LEN) + 20, d2.Y(0), d2.X(ROBOT_LEN) + 20, d2.Y(d['markSide']), fmt(d['markSide']))

@@ -14,7 +14,7 @@
 //         u=0                                                 u=3658 mm
 //
 // The 4 Marks: back the robot into each corner (back against the end wall, side against the side wall)
-// and tap Mark. Order: red-bottom, blue-bottom, blue-top, red-top.
+// and copy the Position from the phone page. Order: red-bottom, blue-bottom, blue-top, red-top.
 #pragma once
 #include <Arduino.h>
 

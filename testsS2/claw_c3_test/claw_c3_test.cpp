@@ -1,5 +1,6 @@
 // TEMPORARY claw test on the C3 board: the robot's real claw code (srcS2/actuators/servo + claw), driven from serial.
 //   pio run -e c3_claw_test -t upload -t monitor
+// The VIVES are wired to C3 GPIO 0 and 1 now: UNPLUG both before running this (it drives those pins).
 // Wiring: left servo signal -> C3 GPIO 0, right -> C3 GPIO 1, servo + -> 5 V, servo - -> GND (shared with the C3).
 // Type in the serial monitor, then Enter:
 //   c        close (clamp)          o        open

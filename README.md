@@ -4,7 +4,7 @@
 Repository built to win the MEAM 5100 competition.
 Named after Don Quixote's scrappy, battle-worn horse.
 
-ESP32-WROOM-32E DevKitC (robot) + ESP32-C3 (ToF sensors + Vives), PlatformIO (Arduino framework). Wiring: [docs/hardware.md](docs/hardware.md).
+ESP32-WROOM-32E DevKitC (robot) + M5Stamp C3 (ESP32-C3: ToF sensors + Vives), PlatformIO (Arduino framework). Wiring: [docs/hardware.md](docs/hardware.md).
 
 ## Setup (first time)
 1. Install [VS Code](https://code.visualstudio.com/) and [Git](https://git-scm.com/).
@@ -22,8 +22,19 @@ Two programs, one per board. Each has an **env** (a build recipe in `platformio.
 | env | builds | for the board |
 |---|---|---|
 | `s2` (default) | `srcS2/` the robot | ESP32-WROOM-32E DevKitC |
-| `c3` | `srcC3/` the ToF + Vive sender | ESP32-C3 |
-| `s2_memory_test`, `s2_interrupt_test` | `testsS2/` + the real robot code | robot board |
+| `c3` | `srcC3/` the ToF + Vive sender | M5Stamp C3 |
+
+Test programs (each has instructions at the top of its file in `testsS2/`):
+
+| env | checks | board |
+|---|---|---|
+| `s2_motor_test` | each wheel's direction + encoder (robot on a stand!) | robot |
+| `s2_arm_test` | arm angles, with the robot's real settings | robot |
+| `s2_servo_test` | claw + arm servos, numbers set inside the test | robot |
+| `s2_memory_test` | memory leaks, stack | robot |
+| `s2_interrupt_test` | encoder + beacon pulses all counted | robot |
+| `c3_claw_test` | claw servos on the C3. **Unplug the Vives first** (same pins) | C3 |
+| `s2_vive_test` | out of date: the Vives are on the C3 now | robot |
 
 **Buttons:** bottom toolbar → click the env name (shows `env:s2`) to pick an env → **✓** build → **→** upload → **🔌** serial monitor.
 
@@ -42,15 +53,43 @@ upload_port = COM5
 monitor_port = COM5
 ```
 
-## Running wall follow
-1. Flash the C3 (`-e c3`). Its serial prints `L .. F .. R .. sent` about 10×/s. Wave a hand at each sensor to check left/front/right are the right way round (wrong? swap the `XSHUT_` pins at the top of `srcC3/main.cpp`).
-2. Flash the robot (`-e s2`), power both boards.
-3. Phone → WiFi **Rocinante** → open the address the robot prints (usually `http://192.168.4.1`). Tap **Refresh**: *Walls* shows the C3's distances.
-4. Put the robot near a wall on its **right**, tap **Autonomous: ON**. Any drive button, STOP, or leaving/locking the page turns it off.
-5. Tune in `srcS2/main.cpp` → `Autonomous autonomous{...}`: `wallMm` (distance to keep), `speed`, `kp` (wobbles → lower, drifts away → higher), `frontStartMm`/`frontStopMm`/`cornerTurn` (corner arc). The robot's serial prints what it decided every 200 ms.
+## Running the robot
+1. Flash both boards (`-e c3`, `-e s2`) and power both.
+2. **C3 serial:** prints `L .. F .. R .. sent | vive left x,y right x,y` about 10×/s, and `Found the robot` once the robot is on.
+   - Wave a hand at each ToF sensor: wrong side? Swap the `XSHUT_` pins at the top of `srcC3/main.cpp`.
+   - The Vives read `0,0` when they see no light (off the field, covered).
+3. **Robot serial:** `vive left: .. | readings/s` should be about 50. 0 = nothing arriving from the C3: are both boards flashed with the same `shared/packets.h`?
+4. Phone → WiFi **Rocinante** → open `http://192.168.4.1`. The top of the page says *connected*.
+
+### The phone page
+| Button | What it does |
+|---|---|
+| Arrows / W A S D | Drive while held. Any drive command ends whatever the robot is doing on its own |
+| Claw, Arm up / score / down | Move the claw and arm |
+| Refresh | Update the readings and the robot on the map (nothing updates by itself: every message costs stamina) |
+| Autonomous | Follow the wall on the robot's **right** |
+| Go to x, y | Drive to a Vive coordinate, around obstacles |
+| Team | RED / BLUE: which goals the Score buttons use |
+| Score low goal | Go to A, then B, into the wall, arm to score, claw half open |
+| Score high goal | Wall follow up the ramp, turn left, arm down, drive in, open the claw |
+| Auto score | Pick up the cube at A, then score the low goal |
+| Face beacon | Turn left until the beacon is seen (25 or 662 Hz), then back a little |
+| Spin 360 and score | Turn in place once, then score the low goal |
+| Servo sweep | Swing the IR sensor servo back and forth |
+
+**Locking the phone or leaving the page stops the robot,** including anything it's doing on its own. If the phone just drops off the WiFi, only manual driving stops (within a few seconds).
+
+### Tuning
+Almost every number is in `srcS2/main.cpp`, with a comment saying when to raise or lower it. Tune in this order, since each one builds on the one before:
+1. **Wheels:** `leftPid`, `rightPid`
+2. **Wall following:** `Autonomous autonomous{...}`: `wallMm` (distance to keep), `speed`, `kp` (weaves → lower, drifts away → higher), `frontStartMm` / `frontStopMm` / `cornerTurn` (corners)
+3. **Go-to:** `GoTo goTo{...}`: `turnGain` (wiggles → lower), `lookaheadMm` (weaves across the line → raise)
+4. **Scoring:** `Score score{...}`: the A and B points for each team, `highRedX` / `highBlueX`, `beaconBackMs`. Timings (drive in, back up, claw) are at the top of `srcS2/behaviors/score.cpp`.
+
+**WiFi slow or crowded?** Change `ROBOT_WIFI_CHANNEL` in `shared/packets.h` (1, 6 or 11) and flash **both** boards.
 
 ## Build check (GitHub)
-Every push builds the robot program on GitHub: ✅ / ❌ shows next to each commit and on the badge at the top.
+Every push builds the robot, the C3 and two tests on GitHub: ✅ / ❌ shows next to each commit and on the badge at the top.
 
 ## Code style
 VS Code formats the lines you change on save, using `.clang-format`. Files also auto-save.
